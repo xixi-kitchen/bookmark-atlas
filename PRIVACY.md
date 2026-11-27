@@ -108,6 +108,8 @@ instead follows the optional AI data handling described below.
   declarative rule sets a fixed `https://bookmark-atlas.invalid/` referrer as a
   client identifier. The rule does not read request content and does not apply to
   YouTube players created by other websites.
+- When you choose a read-only preview, Bookmark Atlas requests the selected public resource directly from the GitHub API or a supported documentation source over HTTPS. If access has not already been granted, the browser asks for permission for that source only. The request includes the resource path, with no cookies, referrer, or authentication credentials. The returned content and its URL may be cached temporarily on your device in memory and session storage. The preview does not send your bookmark library or canvas.
+- The optional Support this project link opens the project website. Any payment is handled by the provider you choose. The extension does not collect payment details or confirmation.
 
 ## Native Bookmark Organization
 
@@ -234,6 +236,8 @@ AI 离线教学演示使用扩展内置的固定示例，不请求模型服务�
 - 使用「Chrome 默认」或自定义搜索引擎时，扩展不会额外调用远程联想接口。
 - 画布中的网页嵌入会按浏览器规则连接目标网站；Bookmark Atlas 不代理或记录这些请求。
 - 扩展为自己创建的 YouTube `/embed/` 请求设置固定客户端 referrer，不读取请求内容，也不影响其他网站创建的播放器。
+- 主动选择只读预览时，Bookmark Atlas 通过 HTTPS 直接向 GitHub API 或受支持的文档来源请求所选公开资源。如果尚未授权，浏览器只会请求该来源的访问权限。请求包含资源路径，不携带 Cookie、来源引用或身份验证凭据。返回的内容和网址可能暂时缓存在本机内存和会话存储中。预览不会发送你的书签库或画布。
+- 「支持项目」是自愿使用的入口，点击后会打开项目官网。付款由你选择的服务提供方处理，扩展不收集付款信息或结果。
 
 可选 AI 整理：
 

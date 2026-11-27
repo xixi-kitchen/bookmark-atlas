@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
+import { Maximize2 } from 'lucide-react';
 import { BookmarkFavicon } from '../components/BookmarkFavicon';
 import { t } from '../i18n';
 import type { BookmarkPresentation } from './bookmarkDisplay';
+import { bookmarkContentLabels } from './bookmarkContentView';
 import { forwardBookmarkPointerDown, getBookmarkDisplayUrl, getSafeBookmarkUrl, isBookmarkClickGesture, type BookmarkPointer } from './bookmarkNavigation';
 import './BookmarkCanvasCard.css';
 
@@ -14,9 +16,10 @@ export type BookmarkCanvasCardProps = {
   matchStatus: 'matched' | 'missing' | 'ambiguous';
   selected?: boolean;
   onOpen?: () => void;
+  onRead?: () => void;
 };
 
-export function BookmarkCanvasCard({ title, url, folderPath, description, presentation = 'detailed', matchStatus, selected = false, onOpen }: BookmarkCanvasCardProps) {
+export function BookmarkCanvasCard({ title, url, folderPath, description, presentation = 'detailed', matchStatus, selected = false, onOpen, onRead }: BookmarkCanvasCardProps) {
   const name = title || t('unnamedBookmark');
   const safeUrl = getSafeBookmarkUrl(url);
   const displayUrl = getBookmarkDisplayUrl(url);
@@ -83,6 +86,9 @@ export function BookmarkCanvasCard({ title, url, folderPath, description, presen
       {presentation === 'detailed' && description && <p className="atlas-bookmark-embed__description">{description}</p>}
       {presentation === 'detailed' && <span className="atlas-bookmark-embed__url">{displayUrl}</span>}
       {matchStatus !== 'matched' && <small className="atlas-bookmark-embed__warning" role="status">{t(matchStatus === 'missing' ? 'bookmarkMatchMissing' : 'bookmarkMatchAmbiguous')}</small>}
+      {onRead && <button type="button" className="atlas-bookmark-embed__read" aria-label={bookmarkContentLabels().read}
+        title={bookmarkContentLabels().read} tabIndex={selected ? 0 : -1} onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => { event.stopPropagation(); onRead(); }}><Maximize2 size={14} /></button>}
     </div>
   );
 }

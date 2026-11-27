@@ -34,6 +34,7 @@ export function GridView({
   onEdit,
   onDelete,
   onMove,
+  onShowOnCanvas,
 }: BookmarkViewProps) {
   const [draggedId, setDraggedId] = useState<string>();
   const [dropTarget, setDropTarget] = useState<DropTarget>();
@@ -221,6 +222,7 @@ export function GridView({
                     onCreateInFolder={onCreateInFolder}
                     onEdit={onEdit}
                     onDelete={onDelete}
+                    onShowOnCanvas={onShowOnCanvas}
                     activeDraggedId={draggedId}
                   />
                 </div>

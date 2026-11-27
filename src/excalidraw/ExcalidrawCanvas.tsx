@@ -88,10 +88,16 @@ import {
   SYNC_POLL_INTERVAL_MS,
   type LocalSceneSignal,
 } from './realtimeSceneSync';
-import { shouldUseNativeExcalidrawEmbed, WebEmbed } from './WebEmbed';
+import { shouldUseNativeExcalidrawEmbed } from './WebEmbed';
+import { getCompatibility, getCompatibilityUrl } from '../webCompatibility/rules';
+import { BookmarkContentDialog, BookmarkWebContent } from './BookmarkWebContent';
+import {
+  bookmarkContentLabels, changeBookmarkContentView, getBookmarkContentView, hasInlineBookmarkContent,
+  type BookmarkCanvasRequest, type BookmarkContentMode,
+} from './bookmarkContentView';
 import { CanvasActionsMenu } from './CanvasActionsMenu';
 import { BookmarkCanvasCard } from './BookmarkCanvasCard';
-import { BookmarkSelectionTools } from './BookmarkSelectionTools';
+import { BookmarkSelectionTools, type BookmarkDisplayActions } from './BookmarkSelectionTools';
 import { CanvasChangePreview } from './CanvasChangePreview';
 import { getSelectedBookmarkIds, layoutBookmarkElements, setBookmarkDescription, setBookmarkPresentation } from './bookmarkCommands';
 import { BOOKMARK_PRESENTATION_SIZES, type BookmarkPresentation } from './bookmarkDisplay';
@@ -113,6 +119,8 @@ type Props = {
   onGuideBlockedChange?: (blocked: boolean) => void;
   learningActive?: boolean;
   learningStep?: LearningStep;
+  bookmarkCanvasRequest?: BookmarkCanvasRequest | null;
+  onBookmarkCanvasRequestHandled?: (request: BookmarkCanvasRequest) => void;
 };
 
 type SaveStatus = 'saved' | 'saving' | 'error';
@@ -188,12 +196,15 @@ const HostedExcalidraw = Excalidraw as unknown as ComponentType<HostedExcalidraw
 const SAVE_DELAY_MS = 350;
 const SYNC_DELAY_MS = 4_500;
 
-export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange, learningActive = false, learningStep }: Props) {
+export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange, learningActive = false, learningStep,
+  bookmarkCanvasRequest, onBookmarkCanvasRequestHandled }: Props) {
   const learningActiveRef = useRef(learningActive);
   learningActiveRef.current = learningActive;
   const uiLanguage = getExcalidrawLanguage();
   const [api, setApi] = useState<CanvasApi | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [focusedContentId, setFocusedContentId] = useState<string | null>(null);
+  const handledBookmarkRequest = useRef<BookmarkCanvasRequest | null>(null);
   const makeLearningSignals = () => createCanvasLearningSignals((event) => {
     if (event.type === 'bookmark-added') setPickerOpen(false);
     emitLearningEvent(event);
@@ -204,6 +215,7 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
   const [canvasInitialized, setCanvasInitialized] = useState(false);
   const defaultPresentation = usePreferencesStore((state) => state.defaultBookmarkPresentation);
   const [selectedBookmarkIds, setSelectedBookmarkIds] = useState<string[]>([]);
+  const [directlySelectedBookmarkId, setDirectlySelectedBookmarkId] = useState<string | undefined>();
   const selectedBookmarkKeyRef = useRef('');
   const [changePreview, setChangePreview] = useState<{ elements: ExcalidrawElement[]; ids: string[]; baseFingerprint: string; aiPlan?: OrganizationPlan } | null>(null);
   const changePreviewRef = useRef<typeof changePreview>(null);
@@ -254,7 +266,12 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
     const resolution = resolveBookmarkElementData(data, bookmarkIndex);
     return resolution.status === 'matched' ? resolution.entry.node.url : data.url;
   }, [bookmarkIndex]);
-  const { openBookmark } = useBookmarkNavigation(api, resolveBookmarkURL, !changePreview && !aiScope);
+  const rendersInlineContent = useCallback((element: ExcalidrawElement) => {
+    const url = resolveBookmarkURL(element);
+    return Boolean(getBookmarkContentView(element) && hasInlineBookmarkContent(element)
+      && url && isSafeEmbeddableUrl(url));
+  }, [resolveBookmarkURL]);
+  const { openBookmark } = useBookmarkNavigation(api, resolveBookmarkURL, !changePreview && !aiScope && !focusedContentId, rendersInlineContent);
   const importedBookmarks = useMemo<BookmarkElementData[]>(
     () => api?.getSceneElements().map(getBookmarkElementData).filter((data): data is BookmarkElementData => Boolean(data)) ?? [],
     [api, sceneRevision],
@@ -407,10 +424,12 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
 
   const handleChange = useCallback<ExcalidrawOnChange>((elements, appState, files) => {
     const ids = getSelectedBookmarkIds(elements, appState.selectedElementIds ?? {});
-    const selectedKey = JSON.stringify(ids);
+    const direct = ids.length === 1 && appState.selectedElementIds?.[ids[0]!] ? ids[0] : undefined;
+    const selectedKey = JSON.stringify([ids, direct]);
     if (selectedKey !== selectedBookmarkKeyRef.current) {
       selectedBookmarkKeyRef.current = selectedKey;
       setSelectedBookmarkIds(ids);
+      setDirectlySelectedBookmarkId(direct);
     }
     if (changePreviewRef.current) {
       setPreviewAppState((current) => current && current.scrollX === appState.scrollX && current.scrollY === appState.scrollY
@@ -831,39 +850,66 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
     });
   }, [api]);
 
+  const switchBookmarkContent = useCallback((elementId: string, mode: BookmarkContentMode) => {
+    if (!api || !canConsumeCapture()) {
+      api?.setToast({ message: bookmarkContentLabels().blocked });
+      return;
+    }
+    const elements = api.getSceneElementsIncludingDeleted();
+    const original = elements.find((element) => element.id === elementId && !element.isDeleted);
+    const url = original && resolveBookmarkURL(original);
+    if (!original || !url) return;
+    const showContent = mode !== 'card' && isSafeEmbeddableUrl(url);
+    const changed = changeBookmarkContentView(elements, elementId, mode, showContent);
+    if (changed === elements) return;
+    const target = changed.find((element) => element.id === elementId)!;
+    const keepsFrame = mode !== 'card' && focusedContentId === elementId;
+    const openFocused = showContent && (keepsFrame || !hasInlineBookmarkContent(target));
+    setFocusedContentId(openFocused ? elementId : null);
+    api.updateScene({ elements: changed, appState: { activeEmbeddable: null }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    if (showContent && !openFocused && (target.width !== original.width || target.height !== original.height)) {
+      api.scrollToContent(target, { animate: true, duration: 260, fitToContent: true, maxZoom: 1, viewportZoomFactor: 0.8 });
+    }
+    setSceneRevision((revision) => revision + 1);
+    if (mode !== 'card' && !showContent) {
+      api.setToast({ message: bookmarkContentLabels().viewOnly });
+    }
+  }, [api, canConsumeCapture, focusedContentId, resolveBookmarkURL]);
+
   const renderEmbeddable = useCallback<ExcalidrawRenderEmbeddable>((element, appState) => {
     const stored = getBookmarkElementData(element);
+    const active = appState.activeEmbeddable?.element.id === element.id
+      && appState.activeEmbeddable.state === 'active';
     if (!stored) {
-      if (!element.link) return null;
-      if (shouldUseNativeExcalidrawEmbed(element.link)) return null;
-      const active = appState.activeEmbeddable?.element.id === element.id
-        && appState.activeEmbeddable.state === 'active';
-      return (
-        <WebEmbed
-          elementId={element.id}
-          url={element.link}
-          active={active}
-          uiLanguage={uiLanguage}
-          onExitInteraction={exitWebEmbedInteraction}
-        />
-      );
+      if (!element.link || shouldUseNativeExcalidrawEmbed(element.link)) return null;
+      return <BookmarkWebContent elementId={element.id} url={element.link} active={active}
+        uiLanguage={uiLanguage} onExitInteraction={exitWebEmbedInteraction} />;
     }
 
     const resolution = resolveBookmarkElementData(stored, bookmarkIndex);
     const current = resolution.status === 'matched' ? resolution.entry : null;
+    const url = current?.node.url ?? stored.url;
+    const contentView = getBookmarkContentView(element);
+    const canRead = Boolean(contentView && isSafeEmbeddableUrl(url));
+    if (canRead && hasInlineBookmarkContent(element) && focusedContentId !== element.id) {
+      return <BookmarkWebContent elementId={element.id} url={url} active={active}
+        uiLanguage={uiLanguage} onExitInteraction={exitWebEmbedInteraction}
+        onRestore={() => switchBookmarkContent(element.id, 'card')} />;
+    }
     return (
       <BookmarkCanvasCard
         presentation={stored.presentation}
         description={stored.description}
         title={current?.node.title ?? stored.title}
-        url={current?.node.url ?? stored.url}
+        url={url}
         folderPath={current?.folderPath ?? stored.folderPath}
         matchStatus={resolution.status}
         selected={Boolean(appState.selectedElementIds[element.id])}
         onOpen={() => openBookmark(element)}
+        onRead={canRead ? () => setFocusedContentId(element.id) : undefined}
       />
     );
-  }, [bookmarkIndex, exitWebEmbedInteraction, openBookmark, uiLanguage]);
+  }, [bookmarkIndex, exitWebEmbedInteraction, focusedContentId, openBookmark, switchBookmarkContent, uiLanguage]);
 
   const handleLinkOpen = useCallback<ExcalidrawOnLinkOpen>((element, event) => {
     const stored = getBookmarkElementData(element);
@@ -875,12 +921,15 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
     if (target) emitLearningEvent({ type: 'bookmark-opened' });
   }, [resolveBookmarkURL]);
 
-  const addBookmark = useCallback((node: BookmarkNode, folderPath: string) => {
+  const addBookmark = useCallback((node: BookmarkNode, folderPath: string, mode?: BookmarkContentMode) => {
     if (!api || !node.url) return;
 
     const existing = api.getSceneElements().find((element) => {
       const data = getBookmarkElementData(element);
-      return data ? isBookmarkEntryAlreadyImported({ node, folderPath }, [data], bookmarkIndex) : false;
+      if (!data) return false;
+      if (mode === undefined) return isBookmarkEntryAlreadyImported({ node, folderPath }, [data], bookmarkIndex);
+      const current = resolveBookmarkElementData(data, bookmarkIndex);
+      return current.status === 'matched' && current.entry.node.id === node.id;
     });
     if (existing) {
       if (learningActiveRef.current) {
@@ -893,6 +942,11 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
       });
       api.scrollToContent(existing, { animate: true, duration: 260 });
       api.setToast({ message: t('bookmarkAlreadyOnCanvas') });
+      if (mode !== undefined && mode !== (getBookmarkContentView(existing)?.mode ?? 'card')) {
+        switchBookmarkContent(existing.id, mode);
+      } else if (mode && mode !== 'card' && isSafeEmbeddableUrl(node.url) && !hasInlineBookmarkContent(existing)) {
+        setFocusedContentId(existing.id);
+      }
       return;
     }
 
@@ -908,15 +962,32 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
     }, { folderPath, presentation: defaultPresentation });
     if (learningActiveRef.current) learningSignals.current.queueImport([element.id]);
 
+    const beforeReading = [...api.getSceneElementsIncludingDeleted(), element];
+    const showContent = Boolean(mode && mode !== 'card' && isSafeEmbeddableUrl(node.url));
+    const elements = mode && mode !== 'card'
+      ? changeBookmarkContentView(beforeReading, element.id, mode, showContent) : beforeReading;
+    const inserted = elements.at(-1)!;
+    if (showContent && !hasInlineBookmarkContent(inserted)) setFocusedContentId(element.id);
     api.updateScene({
-      elements: [...api.getSceneElementsIncludingDeleted(), element],
+      elements,
       appState: { selectedElementIds: { [element.id]: true } },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
-    api.scrollToContent(element, { animate: true, duration: 260 });
+    api.scrollToContent(inserted, showContent && hasInlineBookmarkContent(inserted)
+      ? { animate: true, duration: 260, fitToContent: true, maxZoom: 1, viewportZoomFactor: 0.8 }
+      : { animate: true, duration: 260 });
     api.setToast({ message: t('bookmarkAdded', node.title || t('unnamedBookmark')) });
     setSceneRevision((revision) => revision + 1);
-  }, [api, bookmarkIndex, defaultPresentation, persistLatest]);
+  }, [api, bookmarkIndex, defaultPresentation, persistLatest, switchBookmarkContent]);
+
+  useEffect(() => {
+    if (!api || !canvasInitialized || !bookmarkCanvasRequest || handledBookmarkRequest.current === bookmarkCanvasRequest
+      || !canConsumeCapture() || remoteUpdate || changePreview || aiScope) return;
+    handledBookmarkRequest.current = bookmarkCanvasRequest;
+    const source = bookmarkIndex.byId.get(bookmarkCanvasRequest.bookmarkId);
+    if (source) addBookmark(source.node, source.folderPath, bookmarkCanvasRequest.mode);
+    onBookmarkCanvasRequestHandled?.(bookmarkCanvasRequest);
+  }, [addBookmark, aiScope, api, bookmarkCanvasRequest, bookmarkIndex, canConsumeCapture, canvasInitialized, changePreview, onBookmarkCanvasRequestHandled, remoteUpdate]);
 
   const importBookmarkGroups = useCallback((groups: BookmarkImportGroup[]) => {
     if (!api) return;
@@ -1131,9 +1202,9 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
   }, []);
 
   useEffect(() => {
-    onGuideBlockedChange?.(!canvasInitialized || Boolean(aiScope || remoteUpdate || backupOpen));
+    onGuideBlockedChange?.(!canvasInitialized || Boolean(aiScope || remoteUpdate || backupOpen || focusedContentId));
     return () => onGuideBlockedChange?.(false);
-  }, [canvasInitialized, Boolean(aiScope), Boolean(remoteUpdate), backupOpen, onGuideBlockedChange]);
+  }, [canvasInitialized, Boolean(aiScope), Boolean(remoteUpdate), backupOpen, focusedContentId, onGuideBlockedChange]);
 
   useEffect(() => {
     const showImport = () => setPickerOpen(true);
@@ -1186,6 +1257,37 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
     return () => { down(); up(); pending.forEach(clearTimeout); cancel(); window.removeEventListener('blur', cancel); window.removeEventListener('pointercancel', cancel); };
   }, [api, learningActive]);
 
+  const selectedContent = directlySelectedBookmarkId && api?.getSceneElements().find((element) => element.id === directlySelectedBookmarkId);
+  const selectedContentUrl = selectedContent && resolveBookmarkURL(selectedContent);
+  const selectedReadingView = selectedContent ? getBookmarkContentView(selectedContent) : null;
+  const contentLabels = bookmarkContentLabels();
+  const contentLanguage = getUiLanguage();
+  let displayActions: BookmarkDisplayActions | undefined;
+  if (selectedContent && selectedContentUrl) {
+    const compatibility = getCompatibility(selectedContentUrl);
+    const mode = !selectedReadingView ? 'card' : isSafeEmbeddableUrl(selectedContentUrl) ? 'embed' : 'link';
+    displayActions = {
+      mode,
+      reason: compatibility.reason?.[contentLanguage] ?? (compatibility.mode === 'link' ? contentLabels.viewOnly : contentLabels.unverified),
+      compatibilityUrl: getCompatibilityUrl(contentLanguage, compatibility.id),
+      originalUrl: getSafeBookmarkUrl(selectedContentUrl) ?? undefined,
+      onShow: !selectedReadingView ? () => switchBookmarkContent(selectedContent.id, 'auto') : undefined,
+      onRead: mode === 'embed' && !hasInlineBookmarkContent(selectedContent) ? () => setFocusedContentId(selectedContent.id) : undefined,
+      onRestore: selectedReadingView ? () => switchBookmarkContent(selectedContent.id, 'card') : undefined,
+    };
+  }
+
+  const focusedElement = focusedContentId && api?.getSceneElements().find((element) => element.id === focusedContentId);
+  const focusedBookmark = focusedElement ? getBookmarkElementData(focusedElement) : null;
+  const focusedView = focusedElement ? getBookmarkContentView(focusedElement) : null;
+  const focusedUrl = focusedElement && resolveBookmarkURL(focusedElement);
+  const focusedTitle = focusedBookmark && resolveBookmarkElementData(focusedBookmark, bookmarkIndex);
+  const hasFocusedContent = Boolean(focusedBookmark && focusedView && focusedUrl && isSafeEmbeddableUrl(focusedUrl));
+  const closeFocusedContent = useCallback(() => setFocusedContentId(null), []);
+  useEffect(() => {
+    if (focusedContentId && !hasFocusedContent) closeFocusedContent();
+  }, [focusedContentId, hasFocusedContent, closeFocusedContent]);
+
   return (
     <section className="excalidraw-canvas" aria-label={t('excalidrawCanvasLabel')}>
       <HostedExcalidraw
@@ -1235,7 +1337,15 @@ export function ExcalidrawCanvas({ roots, onOpenAISettings, onGuideBlockedChange
       {selectedBookmarkIds.length > 0 && !changePreview && !aiScope && (
         <BookmarkSelectionTools key={selectedBookmarkIds.join(':')} count={selectedBookmarkIds.length}
           presentation={selectedPresentation} description={selectedBookmarkData[0]?.description ?? ''}
-          onPresentation={changePresentation} onDescription={changeDescription} onLayout={previewLayout} onAI={startAIOrganization} />
+          onPresentation={changePresentation} onDescription={changeDescription} onLayout={previewLayout} onAI={startAIOrganization}
+          display={displayActions} />
+      )}
+      {focusedElement && focusedBookmark && focusedUrl && hasFocusedContent && (
+        <BookmarkContentDialog key={focusedElement.id} title={(focusedTitle?.status === 'matched' ? focusedTitle.entry.node.title : focusedBookmark.title) || t('unnamedBookmark')}
+          onClose={closeFocusedContent}>
+          <BookmarkWebContent elementId={focusedElement.id} url={focusedUrl} active={true}
+            uiLanguage={uiLanguage} onExitInteraction={closeFocusedContent} onRestore={() => switchBookmarkContent(focusedElement.id, 'card')} />
+        </BookmarkContentDialog>
       )}
       {aiScope && <AIOrganizer items={aiScope.items} onPlan={previewAIPlan} onClose={() => setAIScope(null)}
         onOpenSettings={onOpenAISettings ? () => { setAIScope(null); onOpenAISettings(); } : undefined} />}

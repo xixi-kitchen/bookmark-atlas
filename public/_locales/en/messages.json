@@ -934,9 +934,6 @@
   "webEmbedInteracting": {
     "message": "Interacting with page"
   },
-  "webEmbedLoadingHelp": {
-    "message": "Embedded page loading help"
-  },
   "webEmbedHelpTitle": {
     "message": "About embedded page loading"
   },
@@ -955,8 +952,35 @@
   "webEmbedLoadSignalDescription": {
     "message": "A load signal does not confirm that embedding or playback succeeded."
   },
-  "webEmbedRecoveryDescription": {
-    "message": "Use the Refresh or Open in new tab controls above if needed. The page stays loaded unless you choose to refresh or change its URL."
+  "webEmbedMoreActions": {
+    "message": "More webpage actions"
+  },
+  "webEmbedEnterFullscreen": {
+    "message": "Enter fullscreen"
+  },
+  "webEmbedExitFullscreen": {
+    "message": "Exit fullscreen"
+  },
+  "webEmbedFullscreenUnavailable": {
+    "message": "Fullscreen unavailable"
+  },
+  "webEmbedOpenOriginal": {
+    "message": "Open original"
+  },
+  "webEmbedRetry": {
+    "message": "Retry loading"
+  },
+  "webEmbedShowPreview": {
+    "message": "Show read-only preview"
+  },
+  "webEmbedReturnToPage": {
+    "message": "Return to embedded webpage"
+  },
+  "webEmbedCompatibilityDetails": {
+    "message": "View website compatibility"
+  },
+  "webEmbedRestoreBookmark": {
+    "message": "Restore bookmark card"
   },
   "webEmbedCloseHelp": {
     "message": "Close loading help"

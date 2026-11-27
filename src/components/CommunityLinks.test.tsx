@@ -30,6 +30,18 @@ function renderSettings() {
 }
 
 describe('settings community links', () => {
+  it('opens the bundled compatibility guide in an unpublished test installation', async () => {
+    vi.stubGlobal('chrome', { runtime: {
+      getManifest: () => ({ version: '0.9.9', version_name: '0.9.9-test.20261127.1' }),
+      getURL: (path: string) => `chrome-extension://atlas-test/${path}`,
+    } });
+    renderSettings();
+    expect(screen.getByRole('link', { name: 'Website compatibility' }))
+      .toHaveAttribute('href', 'chrome-extension://atlas-test/site-compatibility/en/index.html');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language / 语言' }), { target: { value: 'zh-CN' } });
+    await waitFor(() => expect(screen.getByRole('link', { name: '网站兼容性' }))
+      .toHaveAttribute('href', 'chrome-extension://atlas-test/site-compatibility/zh-CN/index.html'));
+  });
   it('uses the Edge-specific guide in each interface language for an Edge build', async () => {
     vi.stubEnv('BROWSER', 'edge');
     renderSettings();
@@ -38,13 +50,17 @@ describe('settings community links', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Language / 语言' }), { target: { value: 'zh-CN' } });
     await waitFor(() => expect(screen.getByRole('link', { name: '网页嵌入教程' }))
       .toHaveAttribute('href', 'https://xixi-kitchen.github.io/bookmark-atlas/zh/edge/guide.html#embeds'));
-    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(screen.getByRole('link', { name: '网站兼容性' }))
+      .toHaveAttribute('href', 'https://xixi-kitchen.github.io/bookmark-atlas/zh/compatibility.html');
+    expect(screen.getAllByRole('link')).toHaveLength(5);
   });
   it('offers the GitHub links and email feedback inside the settings help section', () => {
     const dialog = renderSettings();
     const help = within(dialog).getByRole('region', { name: 'Help' });
     const links = within(help).getAllByRole('link');
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(5);
+    expect(within(help).getByRole('link', { name: 'Website compatibility' }))
+      .toHaveAttribute('href', 'https://xixi-kitchen.github.io/bookmark-atlas/compatibility.html');
     expect(within(help).getByRole('link', { name: 'Web embed guide' }))
       .toHaveAttribute('href', 'https://xixi-kitchen.github.io/bookmark-atlas/guide.html#embeds');
     expect(within(help).getByRole('link', { name: 'Star on GitHub' }))
@@ -83,7 +99,7 @@ describe('settings community links', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     renderSettings();
-    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(screen.getAllByRole('link')).toHaveLength(5);
     await act(() => setLanguagePreference('zh-CN'));
     fireEvent.keyDown(screen.getByRole('dialog', { name: '设置' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

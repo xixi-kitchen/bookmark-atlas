@@ -12,11 +12,12 @@ import { recordReleaseEducation } from './onboarding/releaseEducation';
 // Exercise the recorded 0.9.6 install/update scenarios independently of the next candidate version.
 vi.mock('../package.json', () => ({ default: { version: '0.9.6' } }));
 
-const languageHost = vi.hoisted(() => ({ canvasMounted: vi.fn() }));
+const languageHost = vi.hoisted(() => ({ canvasMounted: vi.fn(), canvasProps: vi.fn() }));
 vi.mock('./excalidraw/ExcalidrawCanvas', async () => {
   const { useEffect } = await import('react');
-  return { ExcalidrawCanvas: () => {
+  return { ExcalidrawCanvas: (props: unknown) => {
     useEffect(() => { languageHost.canvasMounted(); }, []);
+    languageHost.canvasProps(props);
     return <div data-testid="excalidraw-canvas" />;
   } };
 });
@@ -85,6 +86,24 @@ describe('App integration', () => {
     expect(within(breadcrumb).getByRole('button', { name: 'Bookmarks Bar' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Bookmark: OpenAI' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bookmark: Figma' })).not.toBeInTheDocument();
+  });
+
+  it('opens an existing native bookmark on the canvas directly from its list menu', async () => {
+    const browserOpen = vi.spyOn(window, 'open').mockImplementation(() => null);
+    try {
+      render(<App />);
+      const title = await screen.findByText('Chrome Extensions Docs');
+      const card = title.closest('article')!;
+      fireEvent.click(within(card).getByRole('button', { name: /actions/i }));
+      fireEvent.click(within(card).getByRole('menuitem', { name: 'Show on canvas' }));
+      expect(await screen.findByTestId('excalidraw-canvas')).toBeInTheDocument();
+      expect(languageHost.canvasProps).toHaveBeenLastCalledWith(expect.objectContaining({
+        bookmarkCanvasRequest: { bookmarkId: '100', mode: 'auto' },
+      }));
+      expect(browserOpen).not.toHaveBeenCalled();
+    } finally {
+      browserOpen.mockRestore();
+    }
   });
 
   it('offers hands-on learning without completing onboarding from passive reading', async () => {

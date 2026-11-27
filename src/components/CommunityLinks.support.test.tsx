@@ -33,11 +33,13 @@ function renderHelp() {
   return screen.getByRole('region', { name: 'Help' });
 }
 
-describe('optional project support in Settings Help', () => {
-  it('adds a safe ordinary external link only after maintainer configuration', () => {
+describe('optional project support in Settings', () => {
+  it('shows the safe support link before the settings sections and keeps help focused on help links', () => {
     const help = renderHelp();
+    const settings = screen.getByRole('dialog', { name: 'Settings' });
+    const link = within(settings).getByRole('link', { name: 'Support this project' });
+    expect(settings.firstElementChild?.nextElementSibling).toBe(link);
     expect(within(help).getAllByRole('link')).toHaveLength(5);
-    const link = within(help).getByRole('link', { name: 'Support this project' });
     expect(link).toHaveAttribute('href', 'https://support.example/project/support-project.html');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -59,11 +61,11 @@ describe('optional project support in Settings Help', () => {
       .toHaveAttribute('href', 'https://support.example/project/support-project.html'));
   });
 
-  it('hides retained channel URLs when disabled and preserves the existing three links', () => {
+  it('hides retained channel URLs when disabled and preserves the standard help links', () => {
     fixture.enabled = false;
     const help = renderHelp();
-    expect(within(help).getAllByRole('link')).toHaveLength(4);
-    expect(within(help).queryByRole('link', { name: /Support this project/ })).not.toBeInTheDocument();
+    expect(within(help).getAllByRole('link')).toHaveLength(5);
+    expect(screen.queryByRole('link', { name: /Support this project/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
@@ -75,8 +77,8 @@ describe('optional project support in Settings Help', () => {
   ])('keeps Settings usable and hides invalid support configuration %#', (change) => {
     Object.assign(fixture, change);
     const help = renderHelp();
-    expect(within(help).getAllByRole('link')).toHaveLength(4);
-    expect(within(help).queryByRole('link', { name: /Support this project/ })).not.toBeInTheDocument();
+    expect(within(help).getAllByRole('link')).toHaveLength(5);
+    expect(screen.queryByRole('link', { name: /Support this project/ })).not.toBeInTheDocument();
   });
 
   it('makes no request or page opening when settings opens, changes language, or closes', async () => {
@@ -85,7 +87,7 @@ describe('optional project support in Settings Help', () => {
     const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, 'open');
     vi.stubGlobal('fetch', fetch);
     renderHelp();
-    expect(screen.getAllByRole('link')).toHaveLength(5);
+    expect(screen.getAllByRole('link')).toHaveLength(6);
     await act(() => setLanguagePreference('zh-CN'));
     fireEvent.keyDown(screen.getByRole('dialog', { name: '设置' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

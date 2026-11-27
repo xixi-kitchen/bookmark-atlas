@@ -20,6 +20,7 @@ import { useLanguagePreference } from './i18n/useLanguagePreference';
 import { AISettings } from './ai/AISettings';
 import { GridView } from './components/views/GridView';
 import { ExcalidrawCanvas } from './excalidraw/ExcalidrawCanvas';
+import type { BookmarkCanvasRequest } from './excalidraw/bookmarkContentView';
 import { ensureYoutubeEmbedIdentityRule } from './excalidraw/youtubeIdentity';
 import { getUiLanguage, t, type MessageKey } from './i18n';
 import { useBookmarkStore } from './store/bookmarkStore';
@@ -48,6 +49,7 @@ export function App() {
   const [createParentId, setCreateParentId] = useState<string>();
   const [undoVisible, setUndoVisible] = useState(false);
   const [activeFolderId, setActiveFolderId] = useState<string>();
+  const [bookmarkCanvasRequest, setBookmarkCanvasRequest] = useState<BookmarkCanvasRequest | null>(null);
   const [embedIdentityReady, setEmbedIdentityReady] = useState(false);
   const [aiDemoOpen, setAIDemoOpen] = useState(false);
   const [aiIntroPreview, setAIIntroPreview] = useState(false);
@@ -228,7 +230,9 @@ export function App() {
         ) : preferences.viewMode === 'canvas' ? (
           embedIdentityReady ? (
           <ExcalidrawCanvas roots={visibleRoots} onOpenAISettings={openAIConfiguration} onGuideBlockedChange={setCanvasGuideBlocked}
-            learningActive={learning.open && learning.progress?.status === 'active'} learningStep={learning.progress?.step} />
+            learningActive={learning.open && learning.progress?.status === 'active'} learningStep={learning.progress?.step}
+            bookmarkCanvasRequest={bookmarkCanvasRequest}
+            onBookmarkCanvasRequestHandled={(request) => setBookmarkCanvasRequest((current) => current === request ? null : current)} />
           ) : (
             <div className="workspace__status"><div className="empty-state__panel"><Sparkles size={24} /><h2>{t('preparingEmbedsTitle')}</h2><p>{t('preparingEmbedsBody')}</p></div></div>
           )
@@ -258,6 +262,10 @@ export function App() {
                   onEdit={setEditorNode}
                   onDelete={setDeleteNode}
                   onMove={move}
+                  onShowOnCanvas={(node, mode) => {
+                    setBookmarkCanvasRequest({ bookmarkId: node.id, mode });
+                    preferences.setViewMode('canvas');
+                  }}
                 />
               </div>
             </div>

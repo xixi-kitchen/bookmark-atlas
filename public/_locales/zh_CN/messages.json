@@ -934,9 +934,6 @@
   "webEmbedInteracting": {
     "message": "网页交互中"
   },
-  "webEmbedLoadingHelp": {
-    "message": "网页加载帮助"
-  },
   "webEmbedHelpTitle": {
     "message": "关于网页加载"
   },
@@ -955,8 +952,35 @@
   "webEmbedLoadSignalDescription": {
     "message": "收到加载信号，不代表网站允许嵌入或视频已能播放。"
   },
-  "webEmbedRecoveryDescription": {
-    "message": "需要时使用上方的刷新或在新标签页打开。除非你主动刷新或修改网址，否则不会因此重新加载网页。"
+  "webEmbedMoreActions": {
+    "message": "更多网页操作"
+  },
+  "webEmbedEnterFullscreen": {
+    "message": "全屏显示网页"
+  },
+  "webEmbedExitFullscreen": {
+    "message": "退出全屏"
+  },
+  "webEmbedFullscreenUnavailable": {
+    "message": "当前无法全屏"
+  },
+  "webEmbedOpenOriginal": {
+    "message": "打开原页"
+  },
+  "webEmbedRetry": {
+    "message": "重试加载"
+  },
+  "webEmbedShowPreview": {
+    "message": "查看只读预览"
+  },
+  "webEmbedReturnToPage": {
+    "message": "返回嵌入网页"
+  },
+  "webEmbedCompatibilityDetails": {
+    "message": "查看网站兼容性"
+  },
+  "webEmbedRestoreBookmark": {
+    "message": "恢复书签卡"
   },
   "webEmbedCloseHelp": {
     "message": "关闭加载说明"

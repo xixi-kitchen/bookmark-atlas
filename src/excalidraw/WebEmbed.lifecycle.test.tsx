@@ -8,6 +8,64 @@ beforeEach(async () => { await setLanguagePreference('en'); });
 afterEach(async () => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); await setLanguagePreference('en'); });
 
 describe('embedded page lifecycle and loading help', () => {
+  it('shows the website host and keeps fullscreen in the toolbar without recreating the iframe', async () => {
+    let fullscreenElement: Element | null = null;
+    const restoreProperties = ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen'].map((key) => [key, Object.getOwnPropertyDescriptor(document, key)] as const);
+    const originalRequest = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'requestFullscreen');
+    const requestFullscreen = vi.fn(async function (this: HTMLElement) {
+      fullscreenElement = this;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    const exitFullscreen = vi.fn(async () => {
+      fullscreenElement = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    Object.defineProperties(document, {
+      fullscreenEnabled: { configurable: true, value: true },
+      fullscreenElement: { configurable: true, get: () => fullscreenElement },
+      exitFullscreen: { configurable: true, value: exitFullscreen },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen });
+    try {
+      const { container } = render(<WebEmbed elementId="fullscreen" url="https://example.com/article" active />);
+      const frame = container.querySelector('iframe');
+      const toolbar = within(screen.getByRole('toolbar'));
+      expect(toolbar.getByText('example.com')).toBeInTheDocument();
+      await act(async () => fireEvent.click(toolbar.getByRole('button', { name: 'Enter fullscreen' })));
+      expect(requestFullscreen).toHaveBeenCalledOnce();
+      expect(fullscreenElement).toContainElement(frame);
+      await act(async () => fireEvent.click(toolbar.getByRole('button', { name: 'Exit fullscreen' })));
+      expect(exitFullscreen).toHaveBeenCalledOnce();
+      expect(container.querySelector('iframe')).toBe(frame);
+    } finally {
+      for (const [key, descriptor] of restoreProperties) {
+        if (descriptor) Object.defineProperty(document, key, descriptor);
+        else Reflect.deleteProperty(document, key);
+      }
+      if (originalRequest) Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', originalRequest);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
+    }
+  });
+
+  it('loads an unknown URL immediately and keeps slow-load recovery inside explicit help', () => {
+    vi.useFakeTimers();
+    const restore = vi.fn();
+    const { container } = render(<WebEmbed elementId="unknown" url="https://unlisted.example/article" active
+      onRestore={restore} />);
+    const iframe = container.querySelector('iframe')!;
+    expect(iframe).toHaveAttribute('src', 'https://unlisted.example/article');
+    expect(screen.queryByRole('button', { name: 'Restore bookmark card' })).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(20_001));
+    expect(screen.getByText('Taking longer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry loading' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh this embedded page' })).toBeInTheDocument();
+    expect(container.querySelector('iframe')).toBe(iframe);
+    fireEvent.load(iframe);
+    expect(screen.queryByRole('button', { name: 'Restore bookmark card' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More webpage actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore bookmark card' }));
+    expect(restore).toHaveBeenCalledOnce();
+  });
   it.each(['https://example.com/page', 'https://www.youtube.com/watch?v=abc123', 'https://www.bilibili.com/video/BV1xx'])('retains the same iframe when interaction changes: %s', (url) => {
     const { container, rerender } = render(<WebEmbed elementId="stable" url={url} active={false} />);
     const frame = container.querySelector('iframe');
@@ -52,7 +110,7 @@ describe('embedded page lifecycle and loading help', () => {
     expect(container.querySelector('iframe')).toBe(frame);
     expect(frame).toHaveAttribute('src', 'https://example.com/slow');
     expect(open).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Embedded page loading help' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More webpage actions' }));
     expect(screen.getByRole('note', { name: 'About embedded page loading' })).toHaveTextContent('It is still loading');
     expect(container.querySelector('iframe')).toBe(frame);
     fireEvent.load(frame!);
@@ -65,12 +123,12 @@ describe('embedded page lifecycle and loading help', () => {
     const frame = container.querySelector('iframe')!;
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     fireEvent.load(frame);
-    fireEvent.click(screen.getByRole('button', { name: 'Embedded page loading help' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More webpage actions' }));
     expect(screen.getByRole('note')).toHaveTextContent('does not confirm that embedding or playback succeeded');
     expect(screen.getByRole('note')).toHaveTextContent('sign-in');
     fireEvent.click(screen.getByRole('button', { name: 'Close loading help' }));
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Embedded page loading help' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'More webpage actions' })).toHaveFocus();
     expect(container.querySelector('iframe')).toBe(frame);
   });
 
@@ -87,7 +145,7 @@ describe('embedded page lifecycle and loading help', () => {
   it('closes explicit help with Escape and keeps the media frame', () => {
     const { container } = render(<WebEmbed elementId="escape" url="https://example.com/player" active />);
     const frame = container.querySelector('iframe');
-    const help = screen.getByRole('button', { name: 'Embedded page loading help' });
+    const help = screen.getByRole('button', { name: 'More webpage actions' });
     fireEvent.click(help);
     fireEvent.keyDown(screen.getByRole('note'), { key: 'Escape' });
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
@@ -129,7 +187,7 @@ describe('embedded page lifecycle and loading help', () => {
     const frame = container.querySelector('iframe');
     await act(async () => { await setLanguagePreference('zh-CN'); });
     rerender(<WebEmbed elementId="language" url="https://example.com/page" active onExitInteraction={second} {...{ uiLanguage: 'zh-CN' as const }} />);
-    expect(screen.getByRole('button', { name: '网页加载帮助' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '更多网页操作' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '退出网页交互' }));
     expect(first).not.toHaveBeenCalled(); expect(second).toHaveBeenCalledOnce();
     expect(container.querySelector('iframe')).toBe(frame);

@@ -965,6 +965,8 @@ select:focus-visible,
 
 .atlas-web-embed {
   position: relative;
+  container: web-embed / inline-size;
+  --embed-toolbar-height: 40px;
   box-sizing: border-box;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -977,7 +979,7 @@ select:focus-visible,
 }
 
 .atlas-web-embed.is-active {
-  grid-template-rows: 38px minmax(0, 1fr);
+  grid-template-rows: var(--embed-toolbar-height) minmax(0, 1fr);
 }
 
 .atlas-web-embed__viewport {
@@ -1046,55 +1048,12 @@ select:focus-visible,
   transform: translateX(-50%);
 }
 
-.atlas-web-embed__toolbar {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  height: 38px;
-  padding: 4px 6px;
-  border-bottom: 1px solid rgb(214 214 223 / .92);
-  color: #4f4d5c;
-  background: #f8f8fb;
-}
-
-.atlas-web-embed__status {
-  padding: 0 6px;
-  color: #5b5869;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 28px;
-  white-space: nowrap;
-}
-
-.atlas-web-embed__toolbar button {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  color: #555260;
-  background: transparent;
-  cursor: pointer;
-}
-
-.atlas-web-embed__toolbar button:hover { color: #4d49bd; background: #eeedff; }
-.atlas-web-embed__toolbar .is-spinning { animation: atlas-web-embed-spin .8s linear infinite; }
-
 @media (max-width: 440px) {
-  .atlas-web-embed__status { margin-right: auto; }
   .atlas-web-embed__provider-note { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .atlas-web-embed__provider-formats, .atlas-web-embed__provider-note > button { grid-column: 1; justify-self: center; justify-content: center; }
   .atlas-web-embed__provider-formats { justify-content: center; }
 }
 
-@keyframes atlas-web-embed-spin { to { transform: rotate(360deg); } }
 @keyframes atlas-sync-pulse { 50% { opacity: .55; } }
 
 .atlas-bookmark-tools { position: absolute; bottom: 64px; left: 50%; z-index: 30; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 7px; border: 1px solid var(--line-soft); border-radius: var(--radius-md); color: var(--ink); background: var(--surface); box-shadow: var(--shadow-hover); transform: translateX(-50%); }

@@ -36,12 +36,22 @@ describe('maintainer voluntary support generation', () => {
     try {
       f.configure(options);
       const result = f.run(); expect(result.status, result.stderr).toBe(0);
-      for (const prefix of ['docs/', 'docs/zh/']) {
+      for (const [prefix, buttonImage] of [
+        ['docs/', 'support-assets/ko-fi-button.avif'],
+        ['docs/zh/', '../support-assets/ko-fi-cup.avif'],
+      ]) {
         const page = parse(f.read(`${prefix}support-project.html`));
         const koFi = page.querySelector('a[data-support-channel="ko-fi"]');
         expect(koFi?.getAttribute('href')).toBe(koFiUrl);
         expect(koFi?.getAttribute('rel')).toBe('noopener noreferrer');
+        expect(koFi?.querySelector('img')?.getAttribute('src')).toBe(buttonImage);
+        if (prefix === 'docs/zh/') expect(koFi?.textContent).toMatch(/通过 Ko-fi 支持/);
         expect(page.querySelectorAll('[data-payment-code]')).toHaveLength(2);
+        for (const image of page.querySelectorAll('[data-payment-code]')) {
+          const original = image.parentElement?.querySelector('a');
+          expect(original?.getAttribute('href')).toBe(image.getAttribute('src'));
+          expect(original?.getAttribute('rel')).toBe('noopener noreferrer');
+        }
         expect(page.querySelector('script, iframe')).toBeNull();
       }
       expect(JSON.parse(f.read('src/support/support-entry.json'))).toEqual({ enabled: true, pageUrl: settings.pageUrl });

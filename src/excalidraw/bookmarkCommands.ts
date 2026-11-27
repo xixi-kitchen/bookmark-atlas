@@ -230,7 +230,7 @@ function bookmarkCustomData(element: ExcalidrawElement, fields: Record<string, u
   };
 }
 
-function isEditableBookmark(element: ExcalidrawElement, elementsById: ReadonlyMap<string, ExcalidrawElement>): boolean {
+export function isEditableBookmark(element: ExcalidrawElement, elementsById: ReadonlyMap<string, ExcalidrawElement>): boolean {
   return element.type === 'embeddable' && Boolean(getBookmarkElementData(element)) && canEditElement(element, elementsById);
 }
 

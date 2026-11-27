@@ -10,7 +10,8 @@ import {
   type BookmarkActionHandlers,
   type CardSize,
 } from './views/viewTypes';
-import { t } from '../i18n';
+import { getUiLanguage, t } from '../i18n';
+import { getSafeBookmarkUrl } from '../excalidraw/bookmarkNavigation';
 
 export type BookmarkCardProps = BookmarkActionHandlers & {
   node: BookmarkNode;
@@ -34,6 +35,7 @@ export function BookmarkCard({
   onEdit,
   onDelete,
   onMove,
+  onShowOnCanvas,
   canMoveTo,
 }: BookmarkCardProps) {
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -116,6 +118,12 @@ export function BookmarkCard({
     if (!node.url) return;
     setActionsOpen(false);
     window.open(node.url, '_self', 'noopener,noreferrer');
+  };
+
+  const showOnCanvas = (event: MouseEvent, mode: 'auto' | 'card') => {
+    event.stopPropagation();
+    setActionsOpen(false);
+    onShowOnCanvas?.(node, mode);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -232,6 +240,10 @@ export function BookmarkCard({
           {actionsOpen && (
             <div className="bookmark-card__menu" role="menu">
               {node.url && <button type="button" role="menuitem" onClick={openUrl}>{t('open')}</button>}
+              {onShowOnCanvas && getSafeBookmarkUrl(node.url) && <>
+                <button type="button" role="menuitem" onClick={(event) => showOnCanvas(event, 'auto')}>{getUiLanguage() === 'zh-CN' ? '在画板显示' : 'Show on canvas'}</button>
+                <button type="button" role="menuitem" onClick={(event) => showOnCanvas(event, 'card')}>{getUiLanguage() === 'zh-CN' ? '添加为画板书签卡' : 'Add as a bookmark card'}</button>
+              </>}
               {folder && onOpenFolder && <button type="button" role="menuitem" onClick={openFolder}>{t('openFolder')}</button>}
               {canAcceptChildren && onCreateInFolder && <button type="button" role="menuitem" onClick={createInFolder}>{t('createHere')}</button>}
               {!readonly && <button type="button" role="menuitem" onClick={requestEdit}>{t('edit')}</button>}
