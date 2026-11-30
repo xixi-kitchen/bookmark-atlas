@@ -22,12 +22,16 @@ export type BookmarkNavigationApi = Pick<ExcalidrawImperativeAPI, 'getAppState'>
 
 type Gesture = { elementId: string; start: BookmarkPointer; maximumDistance: number };
 
-function unavailable(appState: AppState, allowTransientSelection = false): boolean {
+const neverInlineContent = () => false;
+
+function unavailable(appState: AppState, hasInlineContent: (element: ExcalidrawElement) => boolean, allowTransientSelection = false): boolean {
   return appState.activeTool?.type !== 'selection' || appState.viewModeEnabled
     || !!((!allowTransientSelection && appState.selectionElement) || appState.resizingElement || appState.isResizing || appState.isRotating
       || appState.editingTextElement || appState.editingLinearElement || appState.croppingElementId
       || appState.newElement || appState.openDialog || appState.contextMenu
-      || (appState.activeEmbeddable?.state === 'active' && !getBookmarkElementData(appState.activeEmbeddable.element)));
+      || (appState.activeEmbeddable?.state === 'active' && (
+        !getBookmarkElementData(appState.activeEmbeddable.element) || hasInlineContent(appState.activeEmbeddable.element)
+      )));
 }
 
 function pointerStateUnavailable(state: PointerDownState): boolean {
@@ -60,13 +64,16 @@ export function useBookmarkNavigation(
   api: BookmarkNavigationApi | null,
   resolveURL: (element: ExcalidrawElement) => string | null | undefined,
   enabled = true,
+  hasInlineContent: (element: ExcalidrawElement) => boolean = neverInlineContent,
 ) {
   const previousClick = useRef<BookmarkClick | null>(null);
   const resolveRef = useRef(resolveURL);
   resolveRef.current = resolveURL;
+  const inlineContentRef = useRef(hasInlineContent);
+  inlineContentRef.current = hasInlineContent;
 
   const navigate = useCallback((element: ExcalidrawElement, allowTransientSelection = false): boolean => {
-    if (!api || !enabled || unavailable(api.getAppState(), allowTransientSelection)) return false;
+    if (!api || !enabled || unavailable(api.getAppState(), inlineContentRef.current, allowTransientSelection)) return false;
     const elements = api.getSceneElements();
     // Re-read the live element: an incoming update may delete or lock the original object.
     const live = elements.find((candidate) => candidate.id === element.id);
@@ -94,7 +101,7 @@ export function useBookmarkNavigation(
       // These cards have no iframe interaction mode. Excalidraw otherwise marks
       // the center active after pointerup and then refuses to drag it next time.
       if (event.target instanceof Element && event.target.closest('.excalidraw')
-        && active && getBookmarkElementData(active.element)) {
+        && active && getBookmarkElementData(active.element) && !inlineContentRef.current(active.element)) {
         api.updateScene?.({ appState: { activeEmbeddable: null }, captureUpdate: CaptureUpdateAction.NEVER });
       }
     };
@@ -121,14 +128,14 @@ export function useBookmarkNavigation(
       // Excalidraw creates a temporary selectionElement on every selection-tool down,
       // and clears it in the same batched update that emits pointerup. The public
       // boxSelection flag, not that transient appState object, identifies real box drags.
-      if (holdingSpace || pointers.size > 1 || tool.type !== 'selection' || unavailable(appState, true)
+      if (holdingSpace || pointers.size > 1 || tool.type !== 'selection' || unavailable(appState, inlineContentRef.current, true)
         || pointerStateUnavailable(state) || editableTarget(event.target) || !isBookmarkClickGesture(event, event)) return;
       const hit = state.hit.element;
       if (!hit) return; // Never search through an overlaid drawing to find a hidden bookmark.
       const elements = api.getSceneElements();
       const element = elements.find((candidate) => candidate.id === hit.id);
       const point = viewportCoordsToSceneCoords(event, appState);
-      if (!element || !navigableElement(element, elements, appState, point)) return;
+      if (!element || !navigableElement(element, elements, appState, point) || inlineContentRef.current(element)) return;
       const data = getBookmarkElementData(element)!;
       if (!hitBookmarkIcon(point, element, data.presentation)) return;
       // React events are transient; retain scalar values rather than the event object.
@@ -145,13 +152,13 @@ export function useBookmarkNavigation(
       const candidate = gesture;
       cancel();
       const appState = api.getAppState();
-      if (!candidate || holdingSpace || pointers.size > 1 || tool.type !== 'selection' || unavailable(appState, true)
+      if (!candidate || holdingSpace || pointers.size > 1 || tool.type !== 'selection' || unavailable(appState, inlineContentRef.current, true)
         || pointerStateUnavailable(state) || state.hit.element?.id !== candidate.elementId
         || !isBookmarkClickGesture(candidate.start, event, candidate.maximumDistance)) return;
       const elements = api.getSceneElements();
       const element = elements.find((current) => current.id === candidate.elementId);
       const point = viewportCoordsToSceneCoords(event, appState);
-      if (!element || !navigableElement(element, elements, appState, point)
+      if (!element || !navigableElement(element, elements, appState, point) || inlineContentRef.current(element)
         || !hitBookmarkIcon(point, element, getBookmarkElementData(element)!.presentation)) return;
       navigate(element, true);
     });

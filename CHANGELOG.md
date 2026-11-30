@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.10 - 2026-11-28
+
+Open webpages on the canvas, expand them with the new toolbar, and use optional read-only previews for supported links. The redesigned support page links to Ko-fi, WeChat Pay and Alipay.
+
+在画板上直接加载网页，使用新版工具栏刷新或全屏查看。支持的网站还可主动打开只读预览。新版支持页提供 Ko-fi、微信支付和支付宝入口。
+
+[Full release notes / 完整更新说明](docs/releases/v0.9.10.md)
+
 ## v0.9.9 - 2026-11-25
 
 AI organization now reaches your browser’s bookmark list. Sort saved links into existing folders or plan a new structure, and review the changes before applying them. Canvas AI still helps you arrange selected cards.

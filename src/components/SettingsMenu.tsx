@@ -5,7 +5,7 @@ import { usePreferencesStore } from '../store/preferencesStore';
 import { DEFAULT_THEME_ID, THEMES, type ThemeId } from '../themes';
 import type { CardSize } from '../types/ui';
 import { ToolbarSelectMenu } from './ToolbarSelectMenu';
-import { CommunityLinks } from './CommunityLinks';
+import { CommunityLinks, ProjectSupportLink } from './CommunityLinks';
 import type { BookmarkPresentation } from '../excalidraw/bookmarkDisplay';
 import { useLanguagePreference } from '../i18n/useLanguagePreference';
 import { setLanguagePreference, type LanguagePreference } from '../i18n/languagePreference';
@@ -77,6 +77,7 @@ export function SettingsMenu({ version, onManageEngines, onOpenGuide, onWhatsNew
             <small>v{version}</small>
             <button className="icon-button" type="button" aria-label={t('close')} onClick={() => run(() => undefined)}><X size={15} /></button>
           </header>
+          <ProjectSupportLink />
           <section aria-label={t('settingsAppearance')}>
             <h2>{t('settingsAppearance')}</h2>
             <label className="settings-menu__row">

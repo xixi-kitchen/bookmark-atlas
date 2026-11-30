@@ -1,0 +1,68 @@
+.atlas-bookmark-content-dialog {
+  box-sizing: border-box;
+  width: min(1020px, calc(100% - 32px));
+  height: min(720px, calc(100dvh - 32px));
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink, #252335);
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #d6d6df);
+  border-radius: 15px;
+}
+.atlas-bookmark-content-dialog[open] { display: flex; flex-direction: column; }
+.atlas-bookmark-content-dialog::backdrop { background: #17132955; }
+.atlas-bookmark-content-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; padding: 10px 16px; border-bottom: 1px solid var(--line, #d6d6df); }
+.atlas-bookmark-content-dialog > header h2 { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.atlas-bookmark-content-dialog__body { position: relative; min-height: 0; flex: 1; overflow: hidden; }
+.atlas-bookmark-embed__read {
+  position: absolute;
+  inset: 3px 3px auto auto;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid var(--line, #d6d6df);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  color: var(--accent, #6965db);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.atlas-bookmark-content-tools { display: inline-flex; align-items: center; gap: 5px; }
+.atlas-bookmark-content-tools > button, .atlas-bookmark-content-tools > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.atlas-bookmark-content-tools > button:hover, .atlas-bookmark-content-tools > a:hover { background: var(--surface-strong, #f0efff); }
+.atlas-bookmark-content-tools details { position: relative; }
+.atlas-bookmark-content-tools summary { cursor: pointer; padding: 5px 7px; font-size: 12px; white-space: nowrap; }
+.atlas-bookmark-content-tools__panel {
+  position: absolute;
+  z-index: 6;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: min(230px, calc(100vw - 40px));
+  padding: 10px;
+  color: var(--ink, #252335);
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #d6d6df);
+  border-radius: 8px;
+  box-shadow: 0 7px 20px #17132926;
+  font-size: 12px;
+}
+.atlas-bookmark-content-tools__panel strong, .atlas-bookmark-content-tools__panel p, .atlas-bookmark-content-tools__panel a { display: block; }
+.atlas-bookmark-content-tools__panel p { margin: 4px 0 8px; }
+.atlas-bookmark-content-tools__panel a + a { margin-top: 6px; }

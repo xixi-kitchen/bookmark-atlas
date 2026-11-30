@@ -1,7 +1,9 @@
-import { CircleHelp, ExternalLink, Link2, MousePointer2, Play, RefreshCw, ShieldAlert, Youtube } from 'lucide-react';
-import { memo, useId, useRef, useState, type MouseEvent, type PointerEvent, type WheelEvent } from 'react';
+import { Ellipsis, ExternalLink, FileText, Globe, Link2, Maximize, Minimize, MousePointer2, PanelTop, Play, RefreshCw, ShieldAlert, X, Youtube } from 'lucide-react';
+import { memo, useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent, type WheelEvent } from 'react';
 import { isSafeEmbeddableUrl } from './bookmarkElements';
 import { getUiLanguage, t } from '../i18n';
+import { ReadOnlyPreview } from '../webCompatibility/ReadOnlyPreview';
+import { getCompatibilityUrl, type CompatibilityResult } from '../webCompatibility/rules';
 import { useWebEmbedLoadState } from './useWebEmbedLoadState';
 import './WebEmbedHelp.css';
 
@@ -49,26 +51,39 @@ type Props = {
   url: string;
   active: boolean;
   onExitInteraction?: () => void;
+  onRestore?: () => void;
+  compatibility?: CompatibilityResult;
   // Included in the memo identity: translations read the app's current preference.
   uiLanguage?: ReturnType<typeof getUiLanguage>;
 };
 
-export const WebEmbed = memo(function WebEmbed({ elementId, url, active, onExitInteraction }: Props) {
+export const WebEmbed = memo(function WebEmbed({ elementId, url, active, onExitInteraction, onRestore, compatibility, uiLanguage = getUiLanguage() }: Props) {
   const [refreshRevision, setRefreshRevision] = useState(0);
-  const [view, setView] = useState({ url, bilibiliView: 'player' as 'player' | 'page', helpOpen: false });
+  const [isFullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState(false);
+  const [view, setView] = useState({ url, bilibiliView: 'player' as 'player' | 'page', helpOpen: false, previewOpen: false });
   // Avoid committing the new full-page URL before an effect resets the player mode.
   // Do not key this component by raw URL: equivalent resolved requests must persist.
-  if (view.url !== url) setView({ url, bilibiliView: 'player', helpOpen: false });
+  if (view.url !== url) setView({ url, bilibiliView: 'player', helpOpen: false, previewOpen: false });
+  else if (!active && (view.helpOpen || view.previewOpen)) setView({ ...view, helpOpen: false, previewOpen: false });
   const bilibiliView = view.url === url ? view.bilibiliView : 'player';
   const helpOpen = view.url === url && view.helpOpen;
+  const preview = active && view.url === url && view.previewOpen ? compatibility?.preview : undefined;
   const helpId = useId();
+  const embedRef = useRef<HTMLDivElement>(null);
   const helpTriggerRef = useRef<HTMLButtonElement>(null);
+  const helpPanelRef = useRef<HTMLDivElement>(null);
+  const canFullscreen = Boolean(active && document.fullscreenEnabled && HTMLElement.prototype.requestFullscreen);
   const resolvedSrc = resolveWebEmbedUrl(url);
   const embedIssue = getWebEmbedIssue(url);
   const safeUrl = isSafeEmbeddableUrl(url);
   const bilibiliVideo = isBilibiliVideoEmbedUrl(resolvedSrc);
   const showingBilibiliPage = bilibiliVideo && bilibiliView === 'page';
   const src = showingBilibiliPage ? url : resolvedSrc;
+  const domain = hostname(url);
+  const bilibiliAction = t(showingBilibiliPage ? 'webEmbedSwitchBilibiliPlayer' : 'webEmbedSwitchBilibiliPage');
+  const fullscreenAction = t(isFullscreen ? 'webEmbedExitFullscreen' : 'webEmbedEnterFullscreen');
+  const FullscreenIcon = isFullscreen ? Minimize : Maximize;
   const frameKey = `${elementId}:${src}:${refreshRevision}`;
   const { phase, onLoad } = useWebEmbedLoadState(embedIssue ? null : frameKey);
   const frameAllow = bilibiliVideo ? BILIBILI_VIDEO_ALLOW : WEB_EMBED_ALLOW;
@@ -78,13 +93,43 @@ export const WebEmbed = memo(function WebEmbed({ elementId, url, active, onExitI
       ? ShieldAlert
       : Link2;
   const stopPointer = (event: PointerEvent | MouseEvent) => event.stopPropagation();
+
+  useEffect(() => {
+    if (!canFullscreen) return;
+    const update = () => setFullscreen(document.fullscreenElement === embedRef.current);
+    document.addEventListener('fullscreenchange', update);
+    update();
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, [canFullscreen]);
+
+  useEffect(() => {
+    if (helpOpen) helpPanelRef.current?.focus();
+  }, [helpOpen]);
+
   const closeHelp = () => {
     setView((current) => ({ ...current, helpOpen: false }));
     helpTriggerRef.current?.focus();
   };
+  const closePreview = () => {
+    setView((current) => ({ ...current, helpOpen: false, previewOpen: false }));
+    helpTriggerRef.current?.focus();
+  };
+  const showPreview = () => setView((current) => ({ ...current, helpOpen: false, previewOpen: true }));
+  const toggleFullscreen = async (event: MouseEvent<HTMLButtonElement>) => {
+    stopPointer(event);
+    if (helpOpen) closeHelp();
+    setFullscreenError(false);
+    try {
+      if (document.fullscreenElement === embedRef.current) await document.exitFullscreen();
+      else await embedRef.current?.requestFullscreen();
+    } catch {
+      setFullscreenError(true);
+    }
+  };
 
   const refresh = (event: MouseEvent<HTMLButtonElement>) => {
     stopPointer(event);
+    if (preview) setView((current) => ({ ...current, previewOpen: false }));
     setRefreshRevision((revision) => revision + 1);
   };
 
@@ -96,73 +141,111 @@ export const WebEmbed = memo(function WebEmbed({ elementId, url, active, onExitI
 
   const exitInteraction = (event: MouseEvent<HTMLButtonElement>) => {
     stopPointer(event);
+    if (document.fullscreenElement === embedRef.current) void document.exitFullscreen().catch(() => undefined);
     onExitInteraction?.();
   };
 
   const toggleBilibiliView = (event: MouseEvent<HTMLButtonElement>) => {
     stopPointer(event);
-    setView((current) => ({ ...current, bilibiliView: current.bilibiliView === 'player' ? 'page' : 'player' }));
+    if (helpOpen) helpTriggerRef.current?.focus();
+    setView((current) => ({ ...current, helpOpen: false, bilibiliView: current.bilibiliView === 'player' ? 'page' : 'player' }));
+  };
+  const recovery = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
+    stopPointer(event);
+    action();
   };
 
   return (
     <div
+      ref={embedRef}
       className={`atlas-web-embed ${active ? 'is-active' : ''}`}
       data-web-embed-id={elementId}
       data-interactive={active ? 'true' : 'false'}
       onPointerDown={stopPointer}
       onWheel={(event: WheelEvent<HTMLDivElement>) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && helpOpen) {
+        if (event.key === 'Escape' && (helpOpen || preview)) {
           event.stopPropagation();
-          closeHelp();
+          if (helpOpen) closeHelp();
+          else closePreview();
         }
       }}
     >
       {active && (
         <div className="atlas-web-embed__toolbar" role="toolbar" aria-label={t('webEmbedToolbar')}>
-          {!embedIssue ? <button ref={helpTriggerRef} type="button" className="atlas-web-embed__help-trigger" aria-label={t('webEmbedLoadingHelp')}
-            title={t('webEmbedLoadingHelp')} aria-expanded={helpOpen} aria-controls={helpOpen ? helpId : undefined}
-            onPointerDown={stopPointer} onClick={() => setView((current) => ({ ...current, helpOpen: !current.helpOpen }))}>
-            <CircleHelp size={13} aria-hidden="true" />
-            <span>{bilibiliVideo ? showingBilibiliPage ? t('webEmbedFullVideoPage') : t('webEmbedOfficialPlayer') : t('webEmbedInteracting')}</span>
-          </button> : <span className="atlas-web-embed__status">{t('webEmbedInteracting')}</span>}
-          {!embedIssue && phase !== 'loaded' && <span className="atlas-web-embed__load-signal" role="status" aria-live="polite">
-            {phase === 'slow' ? t('webEmbedSlow') : t('webEmbedWaiting')}
+          <div className="atlas-web-embed__identity">
+            <Globe size={13} aria-hidden="true" />
+            <span className="atlas-web-embed__host" title={domain || undefined}>{domain || t('webEmbedInteracting')}</span>
+            {bilibiliVideo && <span className="atlas-web-embed__mode">{t(showingBilibiliPage ? 'webEmbedFullVideoPage' : 'webEmbedOfficialPlayer')}</span>}
+          </div>
+          {!embedIssue && <span className="atlas-web-embed__load-signal" role="status">
+            {phase === 'slow' ? t('webEmbedSlow') : phase === 'waiting' ? t('webEmbedWaiting') : ''}
           </span>}
-          {!embedIssue && (
-            <button type="button" onPointerDown={stopPointer} onClick={refresh} aria-label={t('webEmbedRefresh')} title={t('webEmbedRefresh')}>
-              <RefreshCw size={14} className={phase === 'waiting' ? 'is-spinning' : ''} />
+          {fullscreenError && <span className="atlas-web-embed__load-signal" role="status">{t('webEmbedFullscreenUnavailable')}</span>}
+          <div className="atlas-web-embed__tools">
+            {!embedIssue && (
+              <button type="button" onPointerDown={stopPointer} onClick={refresh} aria-label={t('webEmbedRefresh')} title={t('webEmbedRefresh')}>
+                <RefreshCw size={14} className={phase === 'waiting' ? 'is-spinning' : ''} />
+              </button>
+            )}
+            {safeUrl && (
+              <button type="button" onPointerDown={stopPointer} onClick={openExternally} aria-label={t('webEmbedOpenNewTab')} title={t('webEmbedOpenNewTab')}>
+                <ExternalLink size={14} />
+              </button>
+            )}
+            {!embedIssue && compatibility?.preview && !preview && <button className="atlas-web-embed__wide-tool" type="button"
+              onPointerDown={stopPointer} onClick={recovery(showPreview)} aria-label={t('webEmbedShowPreview')} title={t('webEmbedShowPreview')}><FileText size={14} /></button>}
+            {preview && <button type="button" autoFocus className="atlas-web-embed__selected-tool" onPointerDown={stopPointer} onClick={recovery(closePreview)}
+              aria-label={t('webEmbedReturnToPage')} title={t('webEmbedReturnToPage')}><PanelTop size={14} /></button>}
+            {bilibiliVideo && (
+              <button
+                className="atlas-web-embed__wide-tool"
+                type="button"
+                onPointerDown={stopPointer}
+                onClick={toggleBilibiliView}
+                aria-label={bilibiliAction}
+                title={showingBilibiliPage ? t('webEmbedSwitchPlayerTitle') : t('webEmbedSwitchPageTitle')}
+              >
+                {showingBilibiliPage ? <Play size={14} /> : <Link2 size={14} />}
+              </button>
+            )}
+            {!embedIssue && canFullscreen && <button className="atlas-web-embed__wide-tool" type="button" onPointerDown={stopPointer} onClick={toggleFullscreen}
+              aria-label={fullscreenAction} title={fullscreenAction}><FullscreenIcon size={14} /></button>}
+            {!embedIssue && <button ref={helpTriggerRef} type="button" aria-label={t('webEmbedMoreActions')}
+              title={t('webEmbedMoreActions')} aria-expanded={helpOpen} aria-controls={helpOpen ? helpId : undefined}
+              onPointerDown={stopPointer} onClick={() => helpOpen ? closeHelp() : setView((current) => ({ ...current, helpOpen: true }))}>
+              <Ellipsis size={16} aria-hidden="true" />
+            </button>}
+            <button className="atlas-web-embed__exit" type="button" onPointerDown={stopPointer} onClick={exitInteraction} aria-label={t('webEmbedExit')} title={t('webEmbedExitTitle')}>
+              <MousePointer2 size={14} />
             </button>
-          )}
-          {safeUrl && (
-            <button type="button" onPointerDown={stopPointer} onClick={openExternally} aria-label={t('webEmbedOpenNewTab')} title={t('webEmbedOpenNewTab')}>
-              <ExternalLink size={14} />
-            </button>
-          )}
-          {bilibiliVideo && (
-            <button
-              type="button"
-              onPointerDown={stopPointer}
-              onClick={toggleBilibiliView}
-              aria-label={showingBilibiliPage ? t('webEmbedSwitchBilibiliPlayer') : t('webEmbedSwitchBilibiliPage')}
-              title={showingBilibiliPage ? t('webEmbedSwitchPlayerTitle') : t('webEmbedSwitchPageTitle')}
-            >
-              {showingBilibiliPage ? <Play size={14} /> : <Link2 size={14} />}
-            </button>
-          )}
-          <button type="button" onPointerDown={stopPointer} onClick={exitInteraction} aria-label={t('webEmbedExit')} title={t('webEmbedExitTitle')}>
-            <MousePointer2 size={14} />
-          </button>
+          </div>
         </div>
       )}
 
-      {active && !embedIssue && helpOpen && <div className="atlas-web-embed__load-help" id={helpId} role="note" aria-label={t('webEmbedHelpTitle')}>
-        <strong>{t('webEmbedHelpTitle')}</strong>
+      {active && !embedIssue && helpOpen && <div ref={helpPanelRef} tabIndex={-1} className="atlas-web-embed__load-help" id={helpId} role="note" aria-label={t('webEmbedHelpTitle')}>
+        <div className="atlas-web-embed__help-heading">
+          <strong>{t('webEmbedHelpTitle')}</strong>
+          <button type="button" onPointerDown={stopPointer} onClick={recovery(closeHelp)} aria-label={t('webEmbedCloseHelp')} title={t('webEmbedCloseHelp')}><X size={14} /></button>
+        </div>
+        <div className="atlas-web-embed__recovery-actions">
+          {bilibiliVideo && <button className="atlas-web-embed__compact-action" type="button" onPointerDown={stopPointer} onClick={toggleBilibiliView}>{bilibiliAction}</button>}
+          {canFullscreen && <button className="atlas-web-embed__compact-action" type="button" onPointerDown={stopPointer} onClick={toggleFullscreen}>{fullscreenAction}</button>}
+          {compatibility?.preview && !preview && <button className="atlas-web-embed__compact-action" type="button" onPointerDown={stopPointer} onClick={recovery(showPreview)}>{t('webEmbedShowPreview')}</button>}
+          {preview && <button className="atlas-web-embed__compact-action atlas-web-embed__small-action" type="button" onPointerDown={stopPointer} onClick={recovery(closePreview)}>{t('webEmbedReturnToPage')}</button>}
+          {onRestore && <button type="button" onPointerDown={stopPointer} onClick={recovery(onRestore)}>{t('webEmbedRestoreBookmark')}</button>}
+        </div>
         {phase === 'slow' && <p>{t('webEmbedSlowDescription')}</p>}
         <p>{t('webEmbedRestrictionsDescription')}</p>
         <p>{t('webEmbedLoadSignalDescription')}</p>
-        <p>{t('webEmbedRecoveryDescription')}</p>
-        <button type="button" onClick={closeHelp}>{t('webEmbedCloseHelp')}</button>
+        {compatibility?.id && <>
+          <p>{compatibility.reason?.[uiLanguage]}</p>
+          <p><a href={getCompatibilityUrl(uiLanguage, compatibility.id)} target="_blank" rel="noopener noreferrer">{t('webEmbedCompatibilityDetails')}</a></p>
+        </>}
+        <div className="atlas-web-embed__recovery-actions">
+          <button type="button" onPointerDown={stopPointer} onClick={refresh}>{t('webEmbedRetry')}</button>
+          {safeUrl && <button type="button" onPointerDown={stopPointer} onClick={openExternally}>{t('webEmbedOpenOriginal')}</button>}
+        </div>
       </div>}
 
       <div className="atlas-web-embed__viewport">
@@ -204,20 +287,24 @@ export const WebEmbed = memo(function WebEmbed({ elementId, url, active, onExitI
               key={frameKey}
               className="atlas-web-embed__frame"
               src={src}
-              title={t('webEmbedIframeTitle', hostname(url) || url)}
+              title={t('webEmbedIframeTitle', domain || url)}
               scrolling="auto"
               referrerPolicy="strict-origin-when-cross-origin"
               allow={frameAllow}
               sandbox={WEB_EMBED_SANDBOX}
               loading="eager"
+              inert={preview ? true : undefined}
               onLoad={onLoad}
             />
           </>
         )}
+        {preview && <div className="atlas-web-embed__preview">
+          <ReadOnlyPreview source={preview} originalUrl={url} active />
+        </div>}
 
         {!active && (
           <div className="atlas-web-embed__interaction-hint" aria-hidden="true">
-            {t('webEmbedHint')}
+            {phase === 'slow' ? t('webEmbedSlow') : t('webEmbedHint')}
           </div>
         )}
       </div>

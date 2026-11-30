@@ -16,9 +16,9 @@ notes and drawings, and find your way back with one search box.
 
 ![Bookmark Atlas canvas with bookmarks, notes, and drawings](docs/store-assets/screenshots/01-canvas-en-1280x800.png)
 
-Chrome Web Store stable is **v0.9.9**. The store lists **2026-11-25** as its update date.
+Chrome Web Store stable is **v0.9.10**. The store lists **2026-11-30** as its update date.
 Organize Chrome bookmarks in the list, review an optional AI plan, and restore batches from local history. An upgrade introduction and offline guide explain the workflows.
-The [v0.9.9 release](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/v0.9.9)
+The [v0.9.10 release](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/v0.9.10)
 includes the matching package, checksum, and release notes; previous releases remain available.
 
 Microsoft Edge Add-ons stable: **v0.9.7**, confirmed publicly available on **2026-10-28**.
@@ -143,9 +143,9 @@ Excalidraw 画布，与备注、绘图和网页嵌入一起整理，再通过统
 · [支持](https://xixi-kitchen.github.io/bookmark-atlas/zh/support.html)
 · [自愿支持项目](https://xixi-kitchen.github.io/bookmark-atlas/zh/support-project.html)
 
-Chrome 商店当前稳定版为 **v0.9.9**，商店显示更新日期为 **2026-11-25**。
+Chrome 商店当前稳定版为 **v0.9.10**，商店显示更新日期为 **2026-11-30**。
 在列表批量整理 Chrome 书签，可选择 AI 建议，检查预览后应用，需要时从本机整理记录恢复。升级介绍和离线引导会带你熟悉流程。
-[v0.9.9 正式发布页](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/v0.9.9)
+[v0.9.10 正式发布页](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/v0.9.10)
 提供对应安装包、校验文件和发布说明；历史版本继续保留。
 
 Edge 当前正式版为 **v0.9.7**，已于 **2026-10-28** 核实公开可安装。
@@ -201,7 +201,7 @@ Bookmark Atlas 无广告或追踪器，默认不将书签、标签页、历史�
 
 ### 浏览器与开发
 
-Chrome v0.9.9 和 Edge v0.9.7 已分别通过各自商店提供。Edge 本机功能已验收，同账号双设备同步仍待测试；
+Chrome v0.9.10 和 Edge v0.9.7 已分别通过各自商店提供。Edge 本机功能已验收，同账号双设备同步仍待测试；
 Safari 仅完成 WebExtension 构建可行性验证，仍需 Apple 打包、运行验证与独立同步方案。
 **不同浏览器之间不会同步数据。**
 

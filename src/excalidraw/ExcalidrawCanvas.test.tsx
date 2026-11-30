@@ -7,6 +7,7 @@ import type { StoredExcalidrawScene } from './sceneStorage';
 import { createSceneSyncFingerprint } from './sceneSync';
 import { ExcalidrawCanvas } from './ExcalidrawCanvas';
 import { createBookmarkElement, getBookmarkElementData } from './bookmarkElements';
+import { getBookmarkContentView } from './bookmarkContentView';
 import type { OrganizationItem, OrganizationPlan } from '../ai/plan';
 import { isValidElement, type ReactElement } from 'react';
 import { t } from '../i18n';
@@ -163,6 +164,77 @@ describe('canvas web embed integration', () => {
     expect(isValidElement(result)).toBe(true);
     return result as ReactElement<{ onExitInteraction: () => void; uiLanguage?: string }>;
   }
+
+  it.each(['https://example.com/an-article', 'https://platform.qianwenai.com/home/api-keys', 'https://github.com/xixi-kitchen/bookmark-atlas'])(
+    'loads %s immediately after a single Show on canvas action', async (url) => {
+      const node = { id: 'native-link', type: 'bookmark' as const, title: 'Webpage', url };
+      const bookmark = createBookmarkElement(node, { x: 54, y: 84 }, { id: 'kept-canvas-id', presentation: 'compact' });
+      const selected: AppState = { ...state, activeEmbeddable: null, selectedElementIds: { [bookmark.id]: true } };
+      host.api.getSceneElements.mockReturnValue([bookmark]);
+      host.api.getSceneElementsIncludingDeleted.mockReturnValue([bookmark]);
+      host.api.getAppState.mockReturnValue(selected);
+      render(<ExcalidrawCanvas roots={[node]} />);
+      await act(async () => { await host.initialData; host.onChange!([bookmark], selected, {}); });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      host.api.updateScene.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Show on canvas' }));
+      expect(host.api.updateScene).toHaveBeenCalledOnce();
+      const update = host.api.updateScene.mock.calls[0]![0] as { elements: (typeof bookmark)[]; captureUpdate: string };
+      expect(update.captureUpdate).toBe('immediately');
+      const converted = update.elements[0]!;
+      expect(converted).toMatchObject({ id: bookmark.id, x: bookmark.x, y: bookmark.y, link: bookmark.link });
+      expect(host.api.scrollToContent).toHaveBeenCalledWith(converted, expect.objectContaining({ fitToContent: true }));
+      expect(getBookmarkContentView(converted)?.mode).toBe('auto');
+      expect(getBookmarkElementData(converted)).toEqual(getBookmarkElementData(bookmark));
+      const content = render(host.renderEmbeddable!(converted, selected));
+      expect(content.container.querySelector('iframe')).toHaveAttribute('src', node.url);
+    });
+
+  it('opens the original webpage for a bookmark saved in a former preview mode', async () => {
+    const node = { id: 'legacy-bookmark', type: 'bookmark' as const, title: 'Project', url: 'https://github.com/xixi-kitchen/bookmark-atlas' };
+    const card = createBookmarkElement(node, { x: 54, y: 84 });
+    const bookmark = { ...card, width: 960, height: 640, customData: { ...card.customData, bookmarkAtlasContent: { mode: 'preview' } } };
+    render(<ExcalidrawCanvas roots={[node]} />);
+    await act(async () => { await host.initialData; });
+    const content = render(host.renderEmbeddable!(bookmark, state));
+    expect(content.container.querySelector('iframe')).toHaveAttribute('src', node.url);
+    expect(content.container.querySelector('.atlas-readonly-preview')).toBeNull();
+  });
+
+  it('tries the normal iframe for a known restricted link and preserves the browser controls', async () => {
+    const blocked = { ...element, link: 'https://platform.qianwenai.com/home/api-keys' };
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    try {
+      render(<ExcalidrawCanvas roots={[]} />);
+      await act(async () => { await host.initialData; });
+      const content = render(host.renderEmbeddable!(blocked, state));
+      expect(content.container.querySelector('iframe')).toHaveAttribute('src', blocked.link);
+      expect(screen.getByRole('button', { name: t('webEmbedRefresh') })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: t('webEmbedOpenNewTab') })).toBeInTheDocument();
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it('adds a distinct native bookmark from the list in one scene transaction even when title and URL match', async () => {
+    const first = { id: 'native-1', type: 'bookmark' as const, title: 'Duplicate', url: 'https://example.com/duplicate' };
+    const second = { ...first, id: 'native-2' };
+    const firstCard = createBookmarkElement(first, { x: -3000, y: -3000 }, { id: 'first-canvas' });
+    const request = { bookmarkId: second.id, mode: 'auto' as const };
+    const acknowledge = vi.fn();
+    host.api.getSceneElements.mockReturnValue([firstCard]);
+    host.api.getSceneElementsIncludingDeleted.mockReturnValue([firstCard]);
+    host.api.getAppState.mockReturnValue({ ...state, activeEmbeddable: null, width: 1200, height: 800, offsetLeft: 0, offsetTop: 0 });
+    render(<ExcalidrawCanvas roots={[first, second]} bookmarkCanvasRequest={request} onBookmarkCanvasRequestHandled={acknowledge} />);
+    await act(async () => { await host.initialData; host.onChange!([firstCard], host.api.getAppState(), {}); });
+    expect(acknowledge).toHaveBeenCalledOnce();
+    const update = host.api.updateScene.mock.calls.find((call) => call[0]?.captureUpdate === 'immediately')![0] as { elements: ExcalidrawElement[] };
+    expect(update.elements[0]).toBe(firstCard);
+    expect(update.elements).toHaveLength(2);
+    expect(getBookmarkElementData(update.elements[1]!)?.bookmarkId).toBe(second.id);
+    expect(getBookmarkContentView(update.elements[1]!)?.mode).toBe('auto');
+  });
 
   it('keeps one exit callback across embed renders and parent updates, clearing only active interaction', async () => {
     const canvas = render(<ExcalidrawCanvas roots={[]} />);

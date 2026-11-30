@@ -1,5 +1,6 @@
 import type { BookmarkNode } from '../../bookmarks/types';
 import type { CardSize } from '../../types/ui';
+import type { BookmarkContentMode } from '../../excalidraw/bookmarkContentView';
 
 export type { CardSize };
 
@@ -12,6 +13,7 @@ export type BookmarkActionHandlers = {
   onEdit?: (node: BookmarkNode) => void;
   onDelete?: (node: BookmarkNode) => void;
   onMove?: BookmarkMoveHandler;
+  onShowOnCanvas?: (node: BookmarkNode, mode: BookmarkContentMode) => void;
   canMoveTo?: (draggedId: string, parentId: string) => boolean;
 };
 

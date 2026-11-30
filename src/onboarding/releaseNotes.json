@@ -1,5 +1,136 @@
 [
   {
+    "version": "0.9.10",
+    "date": "2026-11-28",
+    "browsers": [
+      "chrome",
+      "edge"
+    ],
+    "title": {
+      "en": "A better way to embed webpages",
+      "zh-CN": "更好用的画板网页嵌入"
+    },
+    "summary": {
+      "en": "Open webpages on the canvas, expand them with the new toolbar, and use optional read-only previews for supported links. The redesigned support page links to Ko-fi, WeChat Pay and Alipay.",
+      "zh-CN": "在画板上直接加载网页，使用新版工具栏刷新或全屏查看。支持的网站还可主动打开只读预览。新版支持页提供 Ko-fi、微信支付和支付宝入口。"
+    },
+    "sections": [
+      {
+        "type": "added",
+        "items": [
+          {
+            "title": {
+              "en": "Show bookmark content on the canvas",
+              "zh-CN": "已有书签原位显示网页"
+            },
+            "description": {
+              "en": "Open the webpage from an existing bookmark card and restore the card when you want it back.",
+              "zh-CN": "已有书签卡可显示网页，也可随时恢复成书签卡。"
+            },
+            "where": {
+              "en": "Select a bookmark card → Show on canvas",
+              "zh-CN": "选中书签卡 → 在画板显示"
+            }
+          },
+          {
+            "title": {
+              "en": "Website compatibility and public previews",
+              "zh-CN": "网站兼容性与公开预览"
+            },
+            "description": {
+              "en": "Look up site compatibility and opt in to read-only previews for supported public links.",
+              "zh-CN": "按网址查询兼容性，支持的公开链接可主动打开只读预览。"
+            },
+            "where": {
+              "en": "Settings → Help → Website compatibility",
+              "zh-CN": "设置 → 帮助 → 网站兼容性"
+            }
+          }
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          {
+            "title": {
+              "en": "Controls at the top right of each embed",
+              "zh-CN": "网页右上角工具栏"
+            },
+            "description": {
+              "en": "Refresh, open the original or enter fullscreen. The More menu holds applicable shortcuts on narrow embeds.",
+              "zh-CN": "网页框可刷新、打开原页或全屏。窄框里的适用快捷操作收进「更多」。"
+            },
+            "where": {
+              "en": "Click the center of the webpage embed",
+              "zh-CN": "点击嵌入网页中央进入交互"
+            }
+          },
+          {
+            "title": {
+              "en": "Voluntary project support",
+              "zh-CN": "自愿支持项目"
+            },
+            "description": {
+              "en": "The orange heart at the top of Settings opens the project support page, where you can choose Ko-fi, WeChat Pay or Alipay.",
+              "zh-CN": "设置顶部的橙色爱心会打开支持页，可选择 Ko-fi、微信支付或支付宝。"
+            },
+            "where": {
+              "en": "Settings → Support this project",
+              "zh-CN": "设置 → 支持项目"
+            }
+          }
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          {
+            "title": {
+              "en": "Keep the original webpage in view",
+              "zh-CN": "保留原网页显示"
+            },
+            "description": {
+              "en": "The canvas tries the normal embed first. A slow load reports status in the toolbar, and leaving a read-only preview returns to the original frame.",
+              "zh-CN": "画板优先尝试显示原网页。加载慢时在工具栏提示，离开只读预览可回到原网页框。"
+            },
+            "where": {
+              "en": "Canvas webpage embed",
+              "zh-CN": "画板网页框"
+            }
+          }
+        ]
+      }
+    ],
+    "gettingStarted": [
+      {
+        "en": "Select a bookmark card and choose Show on canvas, or paste a URL with the canvas embed tool.",
+        "zh-CN": "选中书签卡并选择「在画板显示」，也可以用画板的网页嵌入工具粘贴地址。"
+      },
+      {
+        "en": "Click the center of the embed to reach the toolbar. Choose More for loading help or optional actions.",
+        "zh-CN": "点击网页中央进入交互，使用右上角工具栏或「更多」里的加载帮助和可选操作。"
+      }
+    ],
+    "notices": [
+      {
+        "en": "Sites can restrict embedding, sign-in and playback. Open the original page if its content is unavailable in the canvas.",
+        "zh-CN": "站点可能限制嵌入、登录或播放。画板里无法查看时，可打开原页。"
+      },
+      {
+        "en": "Read-only previews request the public provider directly and may ask permission for its HTTPS origin. The package uses the existing optional HTTPS permission.",
+        "zh-CN": "只读预览直接请求公开内容源，并可能按需申请该 HTTPS 域的权限，沿用原有的可选 HTTPS 权限。"
+      },
+      {
+        "en": "Support is voluntary and never changes access to features. Payment is handled by the provider you choose.",
+        "zh-CN": "支持完全自愿，所有功能照常使用。支付由你选择的平台处理。"
+      }
+    ],
+    "education": {
+      "level": "notes",
+      "chapters": []
+    }
+  },
+  {
     "version": "0.9.9",
     "date": "2026-11-25",
     "browsers": [

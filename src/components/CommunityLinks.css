@@ -4,6 +4,33 @@
   overscroll-behavior: contain;
 }
 
+.settings-project-support {
+  --support-accent: #e45228;
+  --support-ink: #a33b20;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block-end: 6px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  color: var(--support-ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.settings-project-support:hover, .settings-project-support:focus-visible {
+  background: color-mix(in srgb, var(--support-accent) 9%, var(--surface));
+}
+.settings-project-support:focus-visible { outline: 2px solid var(--support-ink); outline-offset: -2px; }
+.settings-project-support__icon { color: var(--support-accent); fill: currentColor; }
+.settings-project-support__arrow { color: var(--muted); }
+.settings-project-support:hover .settings-project-support__arrow,
+.settings-project-support:focus-visible .settings-project-support__arrow { color: var(--support-ink); }
+
 .community-links {
   min-width: 0;
   margin-top: 8px;

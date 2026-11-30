@@ -23,8 +23,9 @@ export function renderProjectSupportPage(input, locale = 'en') {
     intro: '自愿支持用于 Bookmark Atlas 的维护与开发，不解锁功能，也不影响现有功能使用。',
     scan: '使用对应支付应用扫码。确认付款前，请核对应用显示的收款人和金额。',
     boundary: '付款由你选择的平台处理。Bookmark Atlas 官网和扩展不收集支付凭据或付款结果。',
-    koFiButton: '通过 Ko-fi 支持', koFiDetail: '前往 Ko-fi 进行一次性支持。可用付款方式以结账页为准。', mainland: '中国大陆扫码支持',
-    wechat: '微信支付', alipay: '支付宝', alt: '自愿支持收款码', fullSize: '查看原图',
+    koFiButton: '通过 Ko-fi 支持', koFiDetail: '一次性支持，付款方式以结账页为准。', mainland: '中国大陆扫码支持',
+    wechat: '微信支付', alipay: '支付宝', alt: '自愿支持收款码', fullSize: '打开原尺寸收款码',
+    thanks: '谢谢你支持 Bookmark Atlas。',
   } : {
     title: 'Support Bookmark Atlas', description: 'Optional, voluntary support for the maintenance of Bookmark Atlas.',
     skip: 'Skip to content', guide: 'Guide', updates: 'Updates', help: 'Help', privacy: 'Privacy', home: 'Home',
@@ -33,23 +34,56 @@ export function renderProjectSupportPage(input, locale = 'en') {
     intro: 'Voluntary support helps maintain and develop Bookmark Atlas. It does not unlock features or change access to existing features.',
     scan: 'Scan with the indicated payment app. Check the recipient and amount in that app before confirming payment.',
     boundary: 'Payment is handled by your chosen provider. The Bookmark Atlas website and extension do not collect payment credentials or results.',
-    koFiButton: 'Support on Ko-fi', koFiDetail: 'Make a one-time contribution on Ko-fi. Available payment methods appear at checkout.', mainland: 'Scan to support in mainland China',
+    koFiButton: 'Support on Ko-fi', koFiDetail: 'One-time support. See available payment methods at checkout.', mainland: 'Scan to support in mainland China',
     wechat: 'WeChat Pay', alipay: 'Alipay', alt: 'QR code for voluntary support', fullSize: 'Open full-size QR code',
+    thanks: 'Thank you for supporting Bookmark Atlas.',
   };
   const methods = config.enabled ? [
     ['wechat', copy.wechat, config.wechatQrUrl], ['alipay', copy.alipay, config.alipayQrUrl],
   ].filter(([id, , url]) => url && config.channelEnabled?.[id] !== false) : [];
+  // The ready-made orange button and cup come from the official Ko-fi Creator Kit:
+  // https://more.ko-fi.com/brand-assets
+  const koFiButton = zh
+    ? `<img src="${assetBase}support-assets/ko-fi-cup.avif" width="28" height="28" alt=""><span>${copy.koFiButton}</span>`
+    : `<img src="${assetBase}support-assets/ko-fi-button.avif" width="980" height="198" alt="${copy.koFiButton}">`;
   const koFi = config.enabled && config.koFiUrl && config.channelEnabled?.koFi !== false
-    ? `<section class="project-support-section"><h2>Ko-fi</h2><p>${copy.koFiDetail}</p><div class="actions"><a data-support-channel="ko-fi" href="${escape(config.koFiUrl)}" target="_blank" rel="noopener noreferrer">${copy.koFiButton}</a></div></section>` : '';
+    ? `<div class="project-support-ko-fi">
+          <a class="project-support-ko-fi__button${zh ? ' is-localized' : ''}" data-support-channel="ko-fi" href="${escape(config.koFiUrl)}" target="_blank" rel="noopener noreferrer">${koFiButton}</a>
+          <p>${copy.koFiDetail}</p>
+        </div>` : '';
   const renderQr = ([id, label, url]) => {
     const src = escape(qrSource(url));
-    return `<figure><figcaption><h3>${label}</h3></figcaption><img data-payment-code="${id}" src="${src}" alt="${label}: ${copy.alt}" referrerpolicy="no-referrer" decoding="async"><a class="text-link" href="${src}" target="_blank" rel="noopener noreferrer" aria-label="${label} · ${copy.fullSize}">${copy.fullSize}</a></figure>`;
+    return `<figure class="project-support-qr project-support-qr--${id}">
+              <figcaption><h3>${label}</h3></figcaption>
+              <img data-payment-code="${id}" src="${src}" alt="${label} · ${copy.alt}" referrerpolicy="no-referrer" decoding="async">
+              <a href="${src}" target="_blank" rel="noopener noreferrer" aria-label="${label} · ${copy.fullSize}">${copy.fullSize}</a>
+            </figure>`;
   };
   const mainland = methods.length > 0
-    ? `<section class="project-support-section"><h2>${copy.mainland}</h2><p>${copy.scan}</p><div class="project-support-methods">${methods.map(renderQr).join('')}</div></section>` : '';
+    ? `<section class="project-support-scan" aria-labelledby="support-scan-title">
+        <div class="project-support-scan__intro">
+          <h2 id="support-scan-title">${copy.mainland}</h2>
+          <p>${copy.scan}</p>
+        </div>
+        <div class="project-support-methods">
+          ${methods.map(renderQr).join('\n          ')}
+        </div>
+      </section>` : '';
+  const headline = `<div class="project-support-heading">
+          <h1>${zh ? copy.title : 'Support <span>Bookmark Atlas</span>'}</h1>
+          <p class="project-support-intro">${config.enabled ? copy.intro : copy.off}</p>
+        </div>`;
   const body = config.enabled
-    ? `<p class="lede">${copy.intro}</p>${koFi}${mainland}<p class="small-copy">${copy.boundary}</p>`
-    : `<p class="lede">${copy.off}</p><p>${copy.offDetail}</p>`;
+    ? `<div class="project-support-hero${koFi ? ' has-ko-fi' : ''}">
+        ${headline}
+        ${koFi}
+      </div>
+      ${mainland}
+      <aside class="project-support-note">
+        <p><strong>${copy.thanks}</strong></p>
+        <p>${copy.boundary}</p>
+      </aside>`
+    : `<div class="project-support-hero">${headline}</div><p class="project-support-empty">${copy.offDetail}</p>`;
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -68,7 +102,9 @@ export function renderProjectSupportPage(input, locale = 'en') {
       <a class="site-brand" href="index.html"><img src="${assetBase}store-assets/icon-128.png" width="38" height="38" alt="">Bookmark Atlas</a>
       <nav aria-label="${copy.primary}"><a href="guide.html">${copy.guide}</a><a href="changelog.html">${copy.updates}</a><a href="support.html">${copy.help}</a><a class="language-switch" href="${zh ? '../support-project.html' : 'zh/support-project.html'}" lang="${zh ? 'en' : 'zh-CN'}" hreflang="${zh ? 'en' : 'zh-CN'}" aria-label="${copy.switchLabel}">${copy.switch}</a><a href="https://github.com/xixi-kitchen/bookmark-atlas">GitHub</a></nav>
     </header>
-    <main id="main-content"><article class="document"><h1>${copy.title}</h1>${body}</article></main>
+    <main id="main-content" class="project-support">
+      ${body}
+    </main>
     <footer class="site-footer"><p>Bookmark Atlas</p><nav aria-label="${copy.footer}"><a href="index.html">${copy.home}</a><a href="guide.html">${copy.guide}</a><a href="privacy.html">${copy.privacy}</a><a href="support.html">${copy.help}</a></nav></footer>
   </div>
 </body>
