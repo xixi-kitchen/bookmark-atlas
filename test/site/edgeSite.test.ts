@@ -6,6 +6,8 @@ const names = ['index.html', 'guide.html', 'privacy.html'];
 const routes = names.flatMap((name) => [`edge/${name}`, `zh/edge/${name}`]);
 const load = (route: string) => new DOMParser().parseFromString(readFileSync(resolve('docs', route), 'utf8'), 'text/html');
 const base = 'https://xixi-kitchen.github.io/bookmark-atlas/';
+const edgeRelease = JSON.parse(readFileSync(resolve('docs/edge-release-status.json'), 'utf8'));
+const chromeRelease = JSON.parse(readFileSync(resolve('docs/release-status.json'), 'utf8'));
 
 describe('Edge public documentation', () => {
   it.each(routes)('%s is an accessible, complete, independent localized route', (route) => {
@@ -37,7 +39,9 @@ describe('Edge public documentation', () => {
         expect(dest.getElementById(fragment), `${route} -> ${href}`).not.toBeNull();
       }
       if (anchor !== switcher && target?.endsWith('.html')) {
-        expect(local.startsWith(resolve('docs', chinese ? 'zh/edge' : 'edge') + '/')).toBe(true);
+        const edgeDirectory = resolve('docs', chinese ? 'zh/edge' : 'edge');
+        const localizedCompatibility = resolve('docs', chinese ? 'zh/compatibility.html' : 'compatibility.html');
+        expect(local.startsWith(edgeDirectory + '/') || local === localizedCompatibility).toBe(true);
       }
     }
     for (const asset of doc.querySelectorAll('img[src],link[rel="stylesheet"]')) {
@@ -53,14 +57,15 @@ describe('Edge public documentation', () => {
   it.each(['edge/index.html', 'zh/edge/index.html'])('%s shows verified public availability and retains pending sync acceptance', (route) => {
     const doc = load(route);
     const status = doc.querySelector('[data-edge-release-status]')?.textContent;
-    expect(status).toContain('0.9.7');
+    expect(status).toContain(edgeRelease.storeVersion);
     expect(status).toMatch(/public|公开/i);
-    expect(status).toContain('2026-10-28');
-    expect(status).toContain('2026-10-26');
+    expect(status).toContain(edgeRelease.publishedAt);
+    expect(status).toContain(edgeRelease.storeUpdatedAt);
     expect(status).toMatch(/two-device.*pending|两设备.*待验证/i);
     expect(doc.querySelector('a[href="https://microsoftedge.microsoft.com/addons/detail/cjfbcanenjlnfenoajkfhdfnhmclboai"]')).not.toBeNull();
     expect(doc.querySelector('[data-edge-availability]')?.textContent).not.toMatch(/not yet available|尚未提供/);
-    expect(doc.body.textContent).toMatch(/Chrome.*0\.9\.6/);
+    expect(doc.body.textContent).toContain(`Chrome v${chromeRelease.storeVersion}`);
+    expect(doc.querySelector(`a[href="${edgeRelease.githubReleaseURL}"]`)).not.toBeNull();
     const screenshot = doc.querySelector('figure img');
     expect(screenshot?.getAttribute('src')).toBe(route.startsWith('zh/')
       ? '../../store-assets/edge/screenshots/01-canvas-zh-CN-1280x800.png'

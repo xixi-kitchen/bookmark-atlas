@@ -21,9 +21,9 @@ Organize Chrome bookmarks in the list, review an optional AI plan, and restore b
 The [v0.9.10 release](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/v0.9.10)
 includes the matching package, checksum, and release notes; previous releases remain available.
 
-Microsoft Edge Add-ons stable: **v0.9.7**, confirmed publicly available on **2026-10-28**.
+Microsoft Edge Add-ons stable: **v0.9.10**, confirmed publicly available on **2026-11-30**.
 Use the [Edge guide](https://xixi-kitchen.github.io/bookmark-atlas/edge/guide.html) and
-[Edge release](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/edge-v0.9.7).
+[Edge release](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/edge-v0.9.10).
 Local Edge functionality is accepted; two-device Edge sync acceptance remains pending.
 Choose the matching browser store; profiles, favorites and saved AI settings do not migrate automatically.
 
@@ -98,7 +98,7 @@ history, or canvas to a developer server by default.
 | Browser | Status |
 | --- | --- |
 | Chrome | Available through the Chrome Web Store. |
-| Microsoft Edge | Available from Microsoft Edge Add-ons (v0.9.7). Local functionality accepted; same-account two-device sync acceptance remains pending. |
+| Microsoft Edge | Available from Microsoft Edge Add-ons (v0.9.10). Same-account two-device sync acceptance remains pending. |
 | Safari | WebExtension build feasibility only; Apple packaging, runtime validation, and a separate sync design remain required. |
 
 There is no synchronization between different browser families.
@@ -148,9 +148,9 @@ Chrome 商店当前稳定版为 **v0.9.10**，商店显示更新日期为 **2026
 [v0.9.10 正式发布页](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/v0.9.10)
 提供对应安装包、校验文件和发布说明；历史版本继续保留。
 
-Edge 当前正式版为 **v0.9.7**，已于 **2026-10-28** 核实公开可安装。
+Edge 当前正式版为 **v0.9.10**，已于 **2026-11-30** 核实公开可安装。
 查看 [Edge 中文指南](https://xixi-kitchen.github.io/bookmark-atlas/zh/edge/guide.html)与
-[Edge 正式发布页](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/edge-v0.9.7)。
+[Edge 正式发布页](https://github.com/xixi-kitchen/bookmark-atlas/releases/tag/edge-v0.9.10)。
 本机功能已验收，双设备同步仍待测试。请选择对应浏览器商店；原生收藏、画布及 AI 配置不会跨浏览器自动迁移。
 
 ### 快速开始
@@ -201,7 +201,7 @@ Bookmark Atlas 无广告或追踪器，默认不将书签、标签页、历史�
 
 ### 浏览器与开发
 
-Chrome v0.9.10 和 Edge v0.9.7 已分别通过各自商店提供。Edge 本机功能已验收，同账号双设备同步仍待测试；
+Chrome 和 Edge 的 v0.9.10 已分别通过各自商店提供。Edge 同账号双设备同步仍待测试；
 Safari 仅完成 WebExtension 构建可行性验证，仍需 Apple 打包、运行验证与独立同步方案。
 **不同浏览器之间不会同步数据。**
 
